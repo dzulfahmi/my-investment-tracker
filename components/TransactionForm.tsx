@@ -6,6 +6,7 @@ import Select from './ui/Select';
 import Input from './ui/Input';
 import Button from './ui/Button';
 import toast from 'react-hot-toast';
+import SymbolAutocomplete from './SymbolAutoComplete';
 
 interface Props {
   onSubmit: (data: TransactionFormData) => void;
@@ -75,11 +76,9 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
         options={transactionTypes.map(t => ({ value: t.value, label: t.label }))}
       />
 
-      <Input
-        label="Kode Saham"
+      <SymbolAutocomplete
         value={symbol}
-        onChange={e => setSymbol(e.target.value)}
-        placeholder="misal: BBCA"
+        onChange={setSymbol}
         required
       />
 
