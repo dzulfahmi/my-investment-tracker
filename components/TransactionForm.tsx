@@ -1,6 +1,6 @@
 // components/TransactionForm.tsx
 'use client';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { TransactionFormData } from '@/types';
 import Select from './ui/Select';
 import Input from './ui/Input';
@@ -16,8 +16,7 @@ const transactionTypes = [
   { value: 'BUY', label: 'Beli' },
   { value: 'SELL', label: 'Jual' },
   { value: 'DIVIDEND', label: 'Dividen' },
-] as const; 
-
+] as const;
 
 export default function TransactionForm({ onSubmit, onCancel, initialData }: Props) {
   const [type, setType] = useState<'BUY' | 'SELL' | 'DIVIDEND'>(initialData?.type || 'BUY');
@@ -27,6 +26,26 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
   const [fee, setFee] = useState<number>(initialData?.fee || 0);
   const [date, setDate] = useState(initialData?.date || new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState(initialData?.notes || '');
+
+  // Kalkulasi total otomatis
+  const total = useMemo(() => {
+    if (type === 'DIVIDEND') {
+      return quantity; // quantity dianggap jumlah dividen bersih
+    }
+    if (quantity > 0 && price >= 0 && fee >= 0) {
+      const gross = quantity * price;
+      return type === 'BUY' ? gross + fee : gross - fee;
+    }
+    return 0;
+  }, [type, quantity, price, fee]);
+
+  // Format Rupiah untuk review
+  const formatReview = (val: number) =>
+    new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+    }).format(val);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,7 +60,7 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
       price,
       fee,
       date,
-      notes
+      notes,
     });
   };
 
@@ -55,20 +74,90 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
         options={transactionTypes.map(t => ({ value: t.value, label: t.label }))}
       />
 
-      <Input label="Kode Saham" value={symbol} onChange={e => setSymbol(e.target.value)} placeholder="misal: BBCA" required />
+      <Input
+        label="Kode Saham"
+        value={symbol}
+        onChange={e => setSymbol(e.target.value)}
+        placeholder="misal: BBCA"
+        required
+      />
+
       {type !== 'DIVIDEND' ? (
         <>
-          <Input label="Jumlah (lembar)" type="number" value={quantity} onChange={e => setQuantity(e.target.valueAsNumber || 0)} required />
-          <Input label="Harga per lembar" type="number" value={price} onChange={e => setPrice(e.target.valueAsNumber || 0)} required />
-          <Input label="Biaya (fee)" type="number" value={fee} onChange={e => setFee(e.target.valueAsNumber || 0)} />
+          <Input
+            label="Jumlah (lembar)"
+            type="number"
+            value={quantity}
+            onChange={e => setQuantity(e.target.valueAsNumber || 0)}
+            required
+          />
+          <Input
+            label="Harga per lembar"
+            type="number"
+            value={price}
+            onChange={e => setPrice(e.target.valueAsNumber || 0)}
+            required
+          />
+          <Input
+            label="Biaya (fee)"
+            type="number"
+            value={fee}
+            onChange={e => setFee(e.target.valueAsNumber || 0)}
+          />
         </>
       ) : (
-        <Input label="Jumlah Dividen Bersih" type="number" value={quantity} onChange={e => setQuantity(e.target.valueAsNumber || 0)} required />
+        <Input
+          label="Jumlah Dividen Bersih"
+          type="number"
+          value={quantity}
+          onChange={e => setQuantity(e.target.valueAsNumber || 0)}
+          required
+        />
       )}
-      <Input label="Tanggal" type="date" value={date} onChange={e => setDate(e.target.value)} required />
-      <Input label="Catatan" value={notes} onChange={e => setNotes(e.target.value)} />
-      <div className="flex gap-2 justify-end">
-        <Button type="button" variant="secondary" onClick={onCancel}>Batal</Button>
+
+      <Input
+        label="Tanggal"
+        type="date"
+        value={date}
+        onChange={e => setDate(e.target.value)}
+        required
+      />
+      <Input
+        label="Catatan"
+        value={notes}
+        onChange={e => setNotes(e.target.value)}
+      />
+
+      {/* Review total */}
+      {total > 0 && (
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+          <div className="flex justify-between items-center">
+            <span className="text-gray-600 font-medium">
+              {type === 'BUY' ? 'Total Dana Keluar' : type === 'SELL' ? 'Total Dana Masuk' : 'Total Dividen'}
+            </span>
+            <span className="text-xl font-bold text-green-700">
+              {formatReview(total)}
+            </span>
+          </div>
+          {type !== 'DIVIDEND' && (
+            <div className="mt-2 text-sm text-gray-500 space-y-1">
+              <div className="flex justify-between">
+                <span>Nilai Transaksi ({quantity} × {price})</span>
+                <span>{formatReview(quantity * price)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Biaya (fee)</span>
+                <span>{formatReview(fee)}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex gap-2 justify-end pt-2">
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          Batal
+        </Button>
         <Button type="submit">Simpan</Button>
       </div>
     </form>
