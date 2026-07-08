@@ -25,6 +25,9 @@ export default function ConfirmDialog({
   variant = 'danger',
   onConfirm,
 }: ConfirmDialogProps) {
+  // Jangan render Modal jika dialog tidak dibuka
+  if (!open) return null;
+
   const handleConfirm = () => {
     onConfirm();
     onOpenChange(false);

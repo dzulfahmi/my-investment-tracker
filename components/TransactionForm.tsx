@@ -5,6 +5,7 @@ import { TransactionFormData } from '@/types';
 import Select from './ui/Select';
 import Input from './ui/Input';
 import Button from './ui/Button';
+import toast from 'react-hot-toast';
 
 interface Props {
   onSubmit: (data: TransactionFormData) => void;
@@ -50,7 +51,7 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!symbol.trim() || quantity <= 0 || price < 0 || fee < 0) {
-      alert('Mohon isi data dengan benar');
+      toast.error('Mohon isi data dengan benar');
       return;
     }
     onSubmit({
