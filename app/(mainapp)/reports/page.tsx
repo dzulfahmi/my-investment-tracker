@@ -1,0 +1,270 @@
+// app/reports/page.tsx
+'use client';
+import React, { useEffect, useState, useCallback } from 'react';
+import {
+  getBalanceSheet,
+  getIncomeStatement,
+  getCashFlow,
+  BalanceSheet,
+  IncomeStatement,
+  CashFlow,
+} from '@/services/reportService';
+import Input from '@/components/ui/Input';
+import Button from '@/components/ui/Button';
+
+export default function ReportsPage() {
+  const [balance, setBalance] = useState<BalanceSheet | null>(null);
+  const [income, setIncome] = useState<IncomeStatement | null>(null);
+  const [cashFlow, setCashFlow] = useState<CashFlow | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Filter state
+  const today = new Date().toISOString().slice(0, 10);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+
+  const loadReports = useCallback(async (start?: Date, end?: Date) => {
+    setLoading(true);
+    const [b, inc, cf] = await Promise.all([
+      getBalanceSheet(start, end),
+      getIncomeStatement(start, end),
+      getCashFlow(start, end),
+    ]);
+    setBalance(b);
+    setIncome(inc);
+    setCashFlow(cf);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadReports();
+  }, [loadReports]);
+
+  const handleApplyFilter = () => {
+    const start = startDate ? new Date(startDate) : undefined;
+    const end = endDate ? new Date(endDate) : undefined;
+    if (start && end && start > end) {
+      alert('Tanggal mulai tidak boleh lebih besar dari tanggal akhir');
+      return;
+    }
+    loadReports(start, end);
+  };
+
+  const handleReset = () => {
+    setStartDate('');
+    setEndDate('');
+    loadReports();
+  };
+
+  const formatCurrency = (val: number) =>
+    new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+    }).format(val);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-3xl font-bold text-gray-800">Laporan Keuangan</h1>
+      </div>
+
+      {/* Filter Periode */}
+      <div className="bg-white rounded-xl shadow p-4">
+        <div className="flex flex-wrap items-end gap-4">
+          <Input
+            label="Tanggal Mulai"
+            type="date"
+            value={startDate}
+            onChange={e => setStartDate(e.target.value)}
+          />
+          <Input
+            label="Tanggal Akhir"
+            type="date"
+            value={endDate}
+            onChange={e => setEndDate(e.target.value)}
+          />
+          <Button onClick={handleApplyFilter} variant="primary">
+            Terapkan
+          </Button>
+          <Button onClick={handleReset} variant="secondary">
+            Reset
+          </Button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="text-center py-10">
+          <p className="text-gray-500">Memuat laporan...</p>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {/* Neraca */}
+          <section className="bg-white rounded-xl shadow p-6">
+            <h2 className="text-xl font-semibold text-gray-800 mb-4">Neraca</h2>
+            {balance && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Aset</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Kas</span>
+                      <span className="font-medium">{formatCurrency(balance.aset.kas)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Nilai Portofolio (buku)</span>
+                      <span className="font-medium">{formatCurrency(balance.aset.nilaiPortofolio)}</span>
+                    </div>
+                    <div className="flex justify-between border-t pt-2 mt-2">
+                      <span className="font-semibold text-gray-800">Total Aset</span>
+                      <span className="font-semibold">{formatCurrency(balance.aset.totalAset)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Liabilitas</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Utang</span>
+                      <span className="font-medium">{formatCurrency(balance.liabilitas)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Ekuitas</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Ekuitas</span>
+                      <span className="font-medium">{formatCurrency(balance.ekuitas)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Laporan Laba Rugi */}
+          <section className="bg-white rounded-xl shadow p-6">
+            <h2 className="text-xl font-semibold text-gray-800 mb-4">Laporan Laba Rugi</h2>
+            {income && (
+              <div className="max-w-md">
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Pendapatan Dividen</span>
+                    <span className="font-medium">{formatCurrency(income.pendapatanDividen)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Keuntungan Realisasi</span>
+                    <span className={`font-medium ${income.keuntunganRealisasi >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {formatCurrency(income.keuntunganRealisasi)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t pt-2 mt-2">
+                    <span className="font-semibold text-gray-800">Total Pendapatan</span>
+                    <span className="font-semibold">{formatCurrency(income.totalPendapatan)}</span>
+                  </div>
+
+                  <div className="flex justify-between mt-4">
+                    <span className="text-gray-600">Beban Fee Transaksi</span>
+                    <span className="font-medium text-red-600">({formatCurrency(income.bebanFee)})</span>
+                  </div>
+
+                  <div className="flex justify-between border-t pt-2 mt-4">
+                    <span className="font-semibold text-lg text-gray-800">Laba/Rugi Bersih</span>
+                    <span className={`font-bold text-lg ${income.labaBersih >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {formatCurrency(income.labaBersih)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Arus Kas */}
+          <section className="bg-white rounded-xl shadow p-6">
+            <h2 className="text-xl font-semibold text-gray-800 mb-4">Arus Kas</h2>
+            {cashFlow && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Arus Masuk</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Setoran</span>
+                      <span className="font-medium">{formatCurrency(cashFlow.arusMasuk.setoran)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Penjualan</span>
+                      <span className="font-medium">{formatCurrency(cashFlow.arusMasuk.penjualan)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Dividen</span>
+                      <span className="font-medium">{formatCurrency(cashFlow.arusMasuk.dividen)}</span>
+                    </div>
+                    <div className="flex justify-between border-t pt-2 mt-2">
+                      <span className="font-semibold text-gray-800">Total Masuk</span>
+                      <span className="font-semibold text-green-600">
+                        {formatCurrency(cashFlow.arusMasuk.total)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Arus Keluar</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Pembelian</span>
+                      <span className="font-medium">
+                        ({formatCurrency(cashFlow.arusKeluar.pembelian)})
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Penarikan</span>
+                      <span className="font-medium">
+                        ({formatCurrency(cashFlow.arusKeluar.penarikan)})
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t pt-2 mt-2">
+                      <span className="font-semibold text-gray-800">Total Keluar</span>
+                      <span className="font-semibold text-red-600">
+                        ({formatCurrency(cashFlow.arusKeluar.total)})
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Ringkasan</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Saldo Awal</span>
+                      <span className="font-medium">{formatCurrency(cashFlow.saldoAwal)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Arus Bersih</span>
+                      <span
+                        className={`font-medium ${
+                          cashFlow.arusMasuk.total - cashFlow.arusKeluar.total >= 0
+                            ? 'text-green-600'
+                            : 'text-red-600'
+                        }`}
+                      >
+                        {formatCurrency(cashFlow.arusMasuk.total - cashFlow.arusKeluar.total)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t pt-2 mt-2">
+                      <span className="font-semibold text-gray-800">Saldo Akhir</span>
+                      <span className="font-semibold">{formatCurrency(cashFlow.saldoAkhir)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
