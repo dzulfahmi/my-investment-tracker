@@ -1,0 +1,51 @@
+Struktur proyek
+investment-tracker/
+├── app/
+│   ├── layout.tsx                # Root layout (navbar, sidebar)
+│   ├── page.tsx                  # Dashboard (ringkasan)
+│   ├── transactions/
+│   │   ├── page.tsx              # Halaman daftar + form transaksi
+│   │   └── loading.tsx           # Loading state
+│   ├── reports/
+│   │   ├── page.tsx              # Laporan (neraca, laba rugi, arus kas)
+│   │   └── layout.tsx            # (opsional)
+│   ├── performance/
+│   │   ├── page.tsx              # Performa saham syariah
+│   │   └── layout.tsx
+│   ├── api/
+│   │   └── stock/
+│   │       └── [symbol]/
+│   │           └── route.tsx     # Proxy API Yahoo Finance
+│   └── globals.css
+├── components/
+│   ├── ui/                      # Komponen UI atomik (bisa pakai shadcn/ui)
+│   │   ├── Button.tsx
+│   │   ├── Input.tsx
+│   │   ├── Select.tsx
+│   │   ├── Modal.tsx
+│   │   └── Table.tsx
+│   ├── TransactionForm.tsx      # Form tambah/edit transaksi
+│   ├── TransactionList.tsx      # Tabel daftar transaksi
+│   └── Layout/
+│       ├── Navbar.tsx
+│       └── Sidebar.tsx
+├── lib/
+│   ├── db.js                    # Inisialisasi Dexie
+│   ├── db-utils.js              # Export/Import JSON
+│   └── utils.js                 # Formatter angka, tanggal, dll.
+├── services/
+│   ├── transactionService.js    # Bisnis logika transaksi (add, update, delete)
+│   ├── stockService.js          # Kelola data saham
+│   ├── cashService.js           # Mengelola jurnal kas
+│   └── reportService.js         # Menghitung laporan keuangan
+├── data/
+│   └── des-list.json            # Daftar Efek Syariah (statis, diperbarui manual)
+├── types/
+│   └── index.ts            # Daftar Efek Syariah (statis, diperbarui manual)
+├── public/
+│   └── ...
+├── next.config.js
+├── tailwind.config.js
+├── postcss.config.js
+├── package.json
+└── README.md
