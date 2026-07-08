@@ -26,22 +26,22 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
   const [quantity, setQuantity] = useState<number>(initialData?.quantity || 0);
   const [price, setPrice] = useState<number>(initialData?.price || 0);
   const [fee, setFee] = useState<number>(initialData?.fee || 0);
+  const [dividendAmount, setDividendAmount] = useState<number>(initialData?.dividendAmount || 0);
   const [date, setDate] = useState(initialData?.date || new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState(initialData?.notes || '');
 
   // Kalkulasi total otomatis
   const total = useMemo(() => {
     if (type === 'DIVIDEND') {
-      return quantity; // quantity dianggap jumlah dividen bersih
+      return dividendAmount;
     }
     if (quantity > 0 && price >= 0 && fee >= 0) {
       const gross = quantity * price;
       return type === 'BUY' ? gross + fee : gross - fee;
     }
     return 0;
-  }, [type, quantity, price, fee]);
+  }, [type, quantity, price, fee, dividendAmount]);
 
-  // Format Rupiah untuk review
   const formatReview = (val: number) =>
     new Intl.NumberFormat('id-ID', {
       style: 'currency',
@@ -51,16 +51,29 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!symbol.trim() || quantity <= 0 || price < 0 || fee < 0) {
-      toast.error('Mohon isi data dengan benar');
+    if (!symbol.trim()) {
+      toast.error('Kode saham harus diisi');
       return;
     }
+    if (type === 'DIVIDEND') {
+      if (dividendAmount <= 0) {
+        toast.error('Jumlah dividen harus lebih dari 0');
+        return;
+      }
+    } else {
+      if (quantity <= 0 || price <= 0) {
+        toast.error('Jumlah dan harga harus diisi');
+        return;
+      }
+    }
+
     onSubmit({
       type,
       symbol: symbol.toUpperCase(),
-      quantity,
-      price,
-      fee,
+      quantity: type !== 'DIVIDEND' ? quantity : 0,
+      price: type !== 'DIVIDEND' ? price : 0,
+      fee: type !== 'DIVIDEND' ? fee : 0,
+      dividendAmount: type === 'DIVIDEND' ? dividendAmount : undefined,
       date,
       notes,
     });
@@ -109,8 +122,8 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
         <Input
           label="Jumlah Dividen Bersih"
           type="number"
-          value={quantity}
-          onChange={e => setQuantity(e.target.valueAsNumber || 0)}
+          value={dividendAmount}
+          onChange={e => setDividendAmount(e.target.valueAsNumber || 0)}
           required
         />
       )}
@@ -128,7 +141,6 @@ export default function TransactionForm({ onSubmit, onCancel, initialData }: Pro
         onChange={e => setNotes(e.target.value)}
       />
 
-      {/* Review total */}
       {total > 0 && (
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
           <div className="flex justify-between items-center">

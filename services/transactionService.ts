@@ -2,7 +2,6 @@
 import { db } from '@/lib/db';
 import { TransactionFormData, Transaction } from '@/types';
 
-// Helper: dapatkan saldo kas terbaru
 async function getCurrentCashBalance(): Promise<number> {
   const lastCash = await db.cashJournals
     .orderBy('date')
@@ -11,18 +10,26 @@ async function getCurrentCashBalance(): Promise<number> {
   return lastCash ? lastCash.balanceAfter : 0;
 }
 
-// Tambah transaksi baru
 export async function addTransaction(data: TransactionFormData): Promise<number> {
-  const { date, type, symbol, quantity, price, fee, notes } = data;
+  const { date, type, symbol, quantity, price, fee, dividendAmount, notes } = data;
 
-  // Hitung total
   let total: number;
-  if (type === 'BUY') {
+  let qtyToSave = quantity;
+  let priceToSave = price;
+  let feeToSave = fee;
+  let divAmount: number | undefined;
+
+  if (type === 'DIVIDEND') {
+    const div = dividendAmount ?? 0;
+    total = div;
+    qtyToSave = 0;
+    priceToSave = 0;
+    feeToSave = 0;
+    divAmount = div;
+  } else if (type === 'BUY') {
     total = (price * quantity) + fee;
-  } else if (type === 'SELL') {
+  } else { // SELL
     total = (price * quantity) - fee;
-  } else { // DIVIDEND
-    total = quantity; // quantity dianggap jumlah dividen bersih
   }
 
   return db.transaction('rw', db.stocks, db.transactions, db.cashJournals, async () => {
@@ -31,7 +38,7 @@ export async function addTransaction(data: TransactionFormData): Promise<number>
     if (!stock) {
       const id = await db.stocks.add({
         symbol: symbol.toUpperCase(),
-        name: symbol.toUpperCase(), // default
+        name: symbol.toUpperCase(),
         isSharia: false,
         sector: '',
         createdAt: new Date()
@@ -44,9 +51,10 @@ export async function addTransaction(data: TransactionFormData): Promise<number>
       date: new Date(date),
       type,
       stockId: stock.id!,
-      quantity,
-      price,
-      fee,
+      quantity: qtyToSave,
+      price: priceToSave,
+      fee: feeToSave,
+      dividendAmount: divAmount,
       total,
       notes: notes || '',
       createdAt: new Date()
@@ -64,7 +72,7 @@ export async function addTransaction(data: TransactionFormData): Promise<number>
       cashAmount = total;
       description = `Jual ${symbol.toUpperCase()} ${quantity} lbr @ ${price}`;
     } else {
-      cashAmount = total;
+      cashAmount = total; // dividen masuk
       description = `Dividen ${symbol.toUpperCase()} sebesar ${total}`;
     }
 
@@ -83,13 +91,11 @@ export async function addTransaction(data: TransactionFormData): Promise<number>
   });
 }
 
-// Tipe untuk data transaksi yang sudah di-join dengan stockSymbol
 export interface TransactionWithStock extends Transaction {
   stockSymbol: string;
   stockName: string;
 }
 
-// Dapatkan semua transaksi dengan join simbol saham
 export async function getTransactions(): Promise<TransactionWithStock[]> {
   const [txArray, stocks] = await Promise.all([
     db.transactions.orderBy('date').reverse().toArray(),
@@ -103,15 +109,12 @@ export async function getTransactions(): Promise<TransactionWithStock[]> {
   }));
 }
 
-// Hapus transaksi beserta jurnal terkait
 export async function deleteTransaction(transactionId: number): Promise<void> {
   await db.transaction('rw', db.transactions, db.cashJournals, async () => {
     const t = await db.transactions.get(transactionId);
     if (!t) throw new Error('Transaksi tidak ditemukan');
 
-    // Hapus jurnal kas yang terkait
     await db.cashJournals.where('transactionId').equals(transactionId).delete();
-    // Hapus transaksinya
     await db.transactions.delete(transactionId);
   });
 }

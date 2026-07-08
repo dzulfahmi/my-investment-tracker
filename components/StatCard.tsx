@@ -25,7 +25,7 @@ export default function StatCard({
       <div className="flex justify-between items-start">
         <div>
           <p className="text-sm font-medium opacity-90">{title}</p>
-          <p className="text-3xl font-bold mt-2">{value}</p>
+          <p className="text-xl font-bold mt-2">{value}</p>
           {subtitle && (
             <p className="text-sm mt-1 opacity-80">{subtitle}</p>
           )}

@@ -17,6 +17,7 @@ export interface Transaction {
   price: number;
   fee: number;
   total: number;
+  dividendAmount?: number;
   notes: string;
   createdAt: Date;
 }
@@ -47,5 +48,6 @@ export type TransactionFormData = {
   quantity: number;
   price: number;
   fee: number;
+  dividendAmount?: number;
   notes: string;
 };
