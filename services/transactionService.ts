@@ -1,6 +1,7 @@
 // services/transactionService.ts
 import { db } from '@/lib/db';
 import { TransactionFormData, Transaction } from '@/types';
+import { recalculateCashBalances } from './cashService';
 
 async function getCurrentCashBalance(): Promise<number> {
   const lastCash = await db.cashJournals
@@ -61,7 +62,6 @@ export async function addTransaction(data: TransactionFormData): Promise<number>
     });
 
     // 3. Update kas
-    const currentBalance = await getCurrentCashBalance();
     let cashAmount: number;
     let description: string;
 
@@ -72,20 +72,23 @@ export async function addTransaction(data: TransactionFormData): Promise<number>
       cashAmount = total;
       description = `Jual ${symbol.toUpperCase()} ${quantity} lbr @ ${price}`;
     } else {
-      cashAmount = total; // dividen masuk
+      cashAmount = total;
       description = `Dividen ${symbol.toUpperCase()} sebesar ${total}`;
     }
 
-    const newBalance = currentBalance + cashAmount;
+    // Tambah jurnal tanpa balanceAfter (sementara 0)
     await db.cashJournals.add({
       date: new Date(date),
       description,
       amount: cashAmount,
-      type: type, // BUY, SELL, DIVIDEND
-      balanceAfter: newBalance,
-      transactionId,
+      type: type,
+      balanceAfter: 0, // akan dihitung ulang
+      transactionId,   // pastikan field ini ada di schema
       createdAt: new Date()
     });
+
+    // Hitung ulang seluruh saldo setelah transaksi ini
+    await recalculateCashBalances();
 
     return transactionId;
   });
