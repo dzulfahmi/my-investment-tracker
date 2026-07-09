@@ -24,6 +24,62 @@ export default function Dashboard() {
   const [totalShares, setTotalShares] = useState<number>(0);
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
 
+  const [marketPrices, setMarketPrices] = useState<Record<string, number | null>>({});
+  const [marketValueTotal, setMarketValueTotal] = useState<number | null>(null);
+  const [unrealizedGain, setUnrealizedGain] = useState<number | null>(null);
+  const [marketLoading, setMarketLoading] = useState(false);
+  const [marketError, setMarketError] = useState<string | null>(null);
+
+  // useEffect setelah portfolio didapat
+  useEffect(() => {
+    if (portfolio.length === 0) {
+      setMarketValueTotal(null);
+      setUnrealizedGain(null);
+      setMarketPrices({});
+      return;
+    }
+
+    const fetchMarketPrices = async () => {
+      setMarketLoading(true);
+      setMarketError(null);
+      const symbols = portfolio.map(item => item.symbol);
+      const prices: Record<string, number | null> = {};
+
+      const promises = symbols.map(async (symbol) => {
+        try {
+          const res = await fetch(`/api/stock/${symbol}`);
+          if (!res.ok) throw new Error('Gagal');
+          const data = await res.json();
+          prices[symbol] = data.regularMarketPrice ?? null;
+        } catch {
+          prices[symbol] = null;
+        }
+      });
+
+      await Promise.allSettled(promises);
+      setMarketPrices(prices);
+
+      let totalMarketValue = 0;
+      let totalBookValue = 0;
+      for (const item of portfolio) {
+        const price = prices[item.symbol];
+        if (price != null) {
+          totalMarketValue += item.netQuantity * price;
+          totalBookValue += item.bookValue;
+        }
+      }
+      setMarketValueTotal(totalMarketValue);
+      if (totalBookValue > 0) {
+        setUnrealizedGain(totalMarketValue - totalBookValue);
+      } else {
+        setUnrealizedGain(null);
+      }
+      setMarketLoading(false);
+    };
+
+    fetchMarketPrices();
+  }, [portfolio]);
+
   useEffect(() => {
     async function load() {
       // Saldo kas terkini
@@ -246,50 +302,129 @@ export default function Dashboard() {
       </div>
 
       {/* Panel Bawah */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl shadow p-6">
-          <h3 className="text-lg font-semibold text-gray-700 mb-4">Nilai Pasar Portofolio</h3>
-          <p className="text-gray-500 text-sm">
-            Fitur ini akan menampilkan nilai pasar terkini dari saham yang Anda miliki, berdasarkan harga dari Bursa Efek Indonesia.
-          </p>
-          <div className="mt-4 flex items-center text-indigo-600">
-            <svg className="w-5 h-5 mr-2 animate-pulse" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+            {/* Nilai Pasar Portofolio - Full Width */}
+      <div className="bg-white rounded-xl shadow p-6">
+        <h2 className="text-xl font-semibold text-gray-800 mb-4">Nilai Pasar Portofolio</h2>
+        {marketLoading ? (
+          <div className="flex items-center text-indigo-600">
+            <svg className="w-5 h-5 mr-2 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
-            Segera hadir
+            Mengambil harga pasar...
           </div>
-        </div>
+        ) : marketValueTotal != null ? (
+          <>
+            {/* Ringkasan */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+              <div className="bg-gray-50 rounded-lg p-4">
+                <p className="text-sm text-gray-500">Total Nilai Pasar</p>
+                <p className="text-2xl font-bold text-indigo-700">{formatCurrency(marketValueTotal)}</p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-4">
+                <p className="text-sm text-gray-500">Unrealized Gain/Loss</p>
+                <p className={`text-2xl font-bold ${unrealizedGain != null && unrealizedGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  {unrealizedGain != null ? (unrealizedGain >= 0 ? '+' : '') + formatCurrency(unrealizedGain) : '—'}
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-4">
+                <p className="text-sm text-gray-500">Persentase</p>
+                <p className={`text-2xl font-bold ${unrealizedGain != null && unrealizedGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  {portfolio.reduce((sum, item) => sum + item.bookValue, 0) > 0 && unrealizedGain != null
+                    ? (unrealizedGain / portfolio.reduce((sum, item) => sum + item.bookValue, 0) * 100).toFixed(2) + '%'
+                    : '—'}
+                </p>
+              </div>
+            </div>
 
-        <div className="bg-white rounded-xl shadow p-6">
-          <h3 className="text-lg font-semibold text-gray-700 mb-4">Aksi Cepat</h3>
-          <div className="space-y-3">
-            <Link href="/transactions" className="flex items-center p-3 bg-gray-50 rounded-lg hover:bg-green-50 transition-colors group">
-              <div className="p-2 bg-green-100 rounded-lg group-hover:bg-green-200">
-                <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                </svg>
-              </div>
-              <span className="ml-3 text-gray-700 font-medium">Catat Transaksi Baru</span>
-            </Link>
-            <Link href="/performance" className="flex items-center p-3 bg-gray-50 rounded-lg hover:bg-blue-50 transition-colors group">
-              <div className="p-2 bg-blue-100 rounded-lg group-hover:bg-blue-200">
-                <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-              </div>
-              <span className="ml-3 text-gray-700 font-medium">Lihat Performa Syariah</span>
-            </Link>
-            <Link href="/reports" className="flex items-center p-3 bg-gray-50 rounded-lg hover:bg-purple-50 transition-colors group">
-              <div className="p-2 bg-purple-100 rounded-lg group-hover:bg-purple-200">
-                <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <span className="ml-3 text-gray-700 font-medium">Laporan Keuangan</span>
-            </Link>
-          </div>
+            {/* Tabel Detail */}
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="text-left border-b border-gray-200">
+                    <th className="pb-2 font-semibold text-gray-600">Kode</th>
+                    <th className="pb-2 font-semibold text-gray-600 text-right">Jumlah</th>
+                    <th className="pb-2 font-semibold text-gray-600 text-right">Harga Pasar</th>
+                    <th className="pb-2 font-semibold text-gray-600 text-right">Nilai Pasar</th>
+                    <th className="pb-2 font-semibold text-gray-600 text-right">Nilai Buku</th>
+                    <th className="pb-2 font-semibold text-gray-600 text-right">Gain/Loss</th>
+                    <th className="pb-2 font-semibold text-gray-600 text-right">%</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {portfolio.map((item) => {
+                    const marketPrice = marketPrices[item.symbol];
+                    const marketValue = marketPrice != null ? item.netQuantity * marketPrice : null;
+                    const gain = marketValue != null ? marketValue - item.bookValue : null;
+                    const gainPercent = item.bookValue > 0 && gain != null ? (gain / item.bookValue) * 100 : null;
+                    return (
+                      <tr key={item.stockId} className="hover:bg-gray-50">
+                        <td className="py-2 font-medium">{item.symbol}</td>
+                        <td className="py-2 text-right">{formatNumber(item.netQuantity)}</td>
+                        <td className="py-2 text-right">{marketPrice != null ? formatCurrency(marketPrice) : '—'}</td>
+                        <td className="py-2 text-right">{marketValue != null ? formatCurrency(marketValue) : '—'}</td>
+                        <td className="py-2 text-right">{formatCurrency(item.bookValue)}</td>
+                        <td className={`py-2 text-right font-medium ${gain != null && gain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {gain != null ? (gain >= 0 ? '+' : '') + formatCurrency(gain) : '—'}
+                        </td>
+                        <td className={`py-2 text-right font-medium ${gainPercent != null && gainPercent >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {gainPercent != null ? gainPercent.toFixed(2) + '%' : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-gray-400 mt-4">Harga pasar berdasarkan data terkini (delay 15 menit)</p>
+          </>
+        ) : (
+          <p className="text-gray-500 text-sm">Tidak dapat mengambil data harga. Pastikan koneksi internet tersedia.</p>
+        )}
+      </div>
+
+      {/* Aksi Cepat - Full Width */}
+      <div className="bg-white rounded-xl shadow p-6">
+        <h2 className="text-xl font-semibold text-gray-800 mb-4">Aksi Cepat</h2>
+        <div className="flex flex-wrap gap-4">
+          <Link href="/transactions" className="flex items-center p-4 bg-gray-50 rounded-lg hover:bg-green-50 transition-colors group">
+            <div className="p-3 bg-green-100 rounded-lg group-hover:bg-green-200">
+              <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+              </svg>
+            </div>
+            <div className="ml-4">
+              <p className="font-medium text-gray-800">Catat Transaksi</p>
+              <p className="text-sm text-gray-500">Beli, Jual, Dividen</p>
+            </div>
+          </Link>
+
+          <Link href="/performance" className="flex items-center p-4 bg-gray-50 rounded-lg hover:bg-blue-50 transition-colors group">
+            <div className="p-3 bg-blue-100 rounded-lg group-hover:bg-blue-200">
+              <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+            </div>
+            <div className="ml-4">
+              <p className="font-medium text-gray-800">Performa Syariah</p>
+              <p className="text-sm text-gray-500">Harga & kinerja saham DES</p>
+            </div>
+          </Link>
+
+          <Link href="/reports" className="flex items-center p-4 bg-gray-50 rounded-lg hover:bg-purple-50 transition-colors group">
+            <div className="p-3 bg-purple-100 rounded-lg group-hover:bg-purple-200">
+              <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <div className="ml-4">
+              <p className="font-medium text-gray-800">Laporan Keuangan</p>
+              <p className="text-sm text-gray-500">Neraca, Laba Rugi, Arus Kas</p>
+            </div>
+          </Link>
         </div>
       </div>
+      
     </div>
   );
 }
