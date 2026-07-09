@@ -1,11 +1,8 @@
 // app/api/stock/[symbol]/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { symbol: string } }
-) {
-  const { symbol } = params;
+export async function GET(req: NextRequest, { params }: { params: Promise<{ symbol: string }> }) {
+  const { symbol } = await params;
   try {
     const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}.JK`);
     if (!res.ok) throw new Error('Yahoo Finance not available');
@@ -15,7 +12,7 @@ export async function GET(
 
     const meta = result.meta;
     return NextResponse.json({
-      symbol: meta.symbol,
+      symbol: meta.symbol.replace('.JK', ''),
       regularMarketPrice: meta.regularMarketPrice,
       previousClose: meta.previousClose,
       change: meta.regularMarketPrice - meta.previousClose,
