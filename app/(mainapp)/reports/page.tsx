@@ -1,6 +1,6 @@
 // app/reports/page.tsx
 'use client';
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   getBalanceSheet,
   getIncomeStatement,
@@ -20,13 +20,11 @@ export default function ReportsPage() {
   const [cashFlow, setCashFlow] = useState<CashFlow | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Filter state
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [selectedYear, setSelectedYear] = useState(''); // tahun yang dipilih, '' = semua
+  const [selectedYear, setSelectedYear] = useState('');
   const [availableYears, setAvailableYears] = useState<string[]>([]);
 
-  // Ambil daftar tahun yang tersedia dari transaksi & jurnal
   useEffect(() => {
     const fetchYears = async () => {
       const transactions = await db.transactions.toArray();
@@ -79,12 +77,10 @@ export default function ReportsPage() {
     const year = e.target.value;
     setSelectedYear(year);
     if (year === '') {
-      // Reset tanggal
       setStartDate('');
       setEndDate('');
       loadReports();
     } else {
-      // Set start dan end date untuk tahun tersebut
       const start = `${year}-01-01`;
       const end = `${year}-12-31`;
       setStartDate(start);
@@ -100,7 +96,33 @@ export default function ReportsPage() {
       minimumFractionDigits: 0,
     }).format(val);
 
-  // Opsi tahun untuk Select
+  // Kesimpulan otomatis berdasarkan data laporan
+  const conclusion = useMemo(() => {
+    if (!balance || !income || !cashFlow) return '';
+
+    const totalAset = balance.aset.totalAset;
+    const ekuitas = balance.ekuitas;
+    const labaBersih = income.labaBersih;
+    const arusBersih = cashFlow.arusMasuk.total - cashFlow.arusKeluar.total;
+
+    const kondisi =
+      totalAset > 0 && ekuitas > 0 ? 'Portofolio Anda memiliki aset bersih positif.' : 'Portofolio Anda masih kecil atau belum memiliki aset.';
+    const laba =
+      labaBersih >= 0
+        ? `Performa investasi menghasilkan laba bersih sebesar ${formatCurrency(labaBersih)}.`
+        : `Anda mengalami rugi bersih sebesar ${formatCurrency(Math.abs(labaBersih))}. Evaluasi biaya transaksi dan kinerja saham.`;
+    const kas =
+      arusBersih >= 0
+        ? 'Arus kas Anda positif, menunjukkan likuiditas yang sehat.'
+        : 'Arus kas negatif, pastikan Anda memiliki cadangan dana yang cukup.';
+
+    let saran = '';
+    if (labaBersih < 0) saran += ' Pertimbangkan untuk mengurangi frekuensi trading atau mencari saham dengan dividen lebih tinggi.';
+    if (arusBersih < 0) saran += ' Perhatikan pengeluaran pembelian saham agar tidak menguras kas.';
+
+    return `${kondisi} ${laba} ${kas}${saran}`;
+  }, [balance, income, cashFlow]);
+
   const yearOptions = [
     { value: '', label: 'Semua Tahun' },
     ...availableYears.map(y => ({ value: y, label: y })),
@@ -155,7 +177,11 @@ export default function ReportsPage() {
         <div className="space-y-8">
           {/* Neraca */}
           <section className="bg-white rounded-xl shadow p-6">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">Neraca</h2>
+            <h2 className="text-xl font-semibold text-gray-800 mb-1">📊 Neraca</h2>
+            <p className="text-sm text-gray-500 italic mb-4">
+              Neraca menunjukkan posisi keuangan Anda pada akhir periode: apa yang Anda miliki (aset), apa yang Anda
+              hutang (liabilitas), dan kekayaan bersih (ekuitas).
+            </p>
             {balance && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
@@ -183,6 +209,10 @@ export default function ReportsPage() {
                       <span className="text-gray-600">Utang</span>
                       <span className="font-medium">{formatCurrency(balance.liabilitas)}</span>
                     </div>
+                    <p className="text-xs text-gray-400 mt-2">
+                      Saat ini aplikasi belum mencatat utang investasi. Anda dapat menambahkannya secara manual jika
+                      diperlukan.
+                    </p>
                   </div>
                 </div>
 
@@ -193,6 +223,9 @@ export default function ReportsPage() {
                       <span className="text-gray-600">Ekuitas</span>
                       <span className="font-medium">{formatCurrency(balance.ekuitas)}</span>
                     </div>
+                    <p className="text-xs text-gray-400 mt-2">
+                      Ekuitas adalah kekayaan bersih Anda, yaitu total aset dikurangi liabilitas.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -201,7 +234,11 @@ export default function ReportsPage() {
 
           {/* Laporan Laba Rugi */}
           <section className="bg-white rounded-xl shadow p-6">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">Laporan Laba Rugi</h2>
+            <h2 className="text-xl font-semibold text-gray-800 mb-1">📈 Laporan Laba Rugi</h2>
+            <p className="text-sm text-gray-500 italic mb-4">
+              Laporan ini memperlihatkan pendapatan dan beban Anda selama periode tertentu, sehingga Anda tahu apakah
+              investasi Anda menghasilkan laba atau rugi.
+            </p>
             {income && (
               <div className="max-w-md">
                 <div className="space-y-2">
@@ -238,7 +275,11 @@ export default function ReportsPage() {
 
           {/* Arus Kas */}
           <section className="bg-white rounded-xl shadow p-6">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">Arus Kas</h2>
+            <h2 className="text-xl font-semibold text-gray-800 mb-1">💧 Arus Kas</h2>
+            <p className="text-sm text-gray-500 italic mb-4">
+              Arus kas menunjukkan uang masuk dan keluar dari aktivitas investasi Anda. Penting untuk memastikan Anda
+              selalu memiliki likuiditas yang cukup.
+            </p>
             {cashFlow && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
@@ -317,6 +358,14 @@ export default function ReportsPage() {
               </div>
             )}
           </section>
+
+          {/* Kesimpulan Otomatis */}
+          {balance && income && cashFlow && (
+            <section className="bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-xl shadow p-6">
+              <h2 className="text-xl font-semibold mb-3">📋 Kesimpulan Kesehatan Investasi</h2>
+              <p className="text-white/90 leading-relaxed">{conclusion}</p>
+            </section>
+          )}
         </div>
       )}
     </div>

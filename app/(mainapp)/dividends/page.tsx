@@ -1,13 +1,15 @@
 // app/dividends/page.tsx
 'use client';
 import { DividendStockSummary, DividendTransaction, getAllDividendTransactions, getDividendSummaries } from '@/services/dividendService';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
+import Select from '@/components/ui/Select'; // pastikan komponen Select tersedia
 
 export default function DividendsPage() {
   const [summaries, setSummaries] = useState<DividendStockSummary[]>([]);
   const [transactions, setTransactions] = useState<DividendTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAllTx, setShowAllTx] = useState(false);
+  const [selectedSymbol, setSelectedSymbol] = useState<string>(''); // '' berarti semua
 
   useEffect(() => {
     async function load() {
@@ -21,6 +23,21 @@ export default function DividendsPage() {
     }
     load();
   }, []);
+
+  // Ambil daftar simbol unik dari transaksi dividen
+  const symbolOptions = useMemo(() => {
+    const symbols = Array.from(new Set(transactions.map(tx => tx.symbol))).sort();
+    return [
+      { value: '', label: 'Semua Saham' },
+      ...symbols.map(s => ({ value: s, label: s })),
+    ];
+  }, [transactions]);
+
+  // Filter transaksi berdasarkan simbol yang dipilih
+  const filteredTransactions = useMemo(() => {
+    if (!selectedSymbol) return transactions;
+    return transactions.filter(tx => tx.symbol === selectedSymbol);
+  }, [transactions, selectedSymbol]);
 
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat('id-ID', {
@@ -105,16 +122,26 @@ export default function DividendsPage() {
             </div>
           </section>
 
-          {/* Riwayat Transaksi Dividen */}
+          {/* Riwayat Transaksi Dividen dengan filter simbol */}
           <section className="bg-white rounded-xl shadow p-6">
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-4 gap-4">
               <h2 className="text-xl font-semibold text-gray-800">Riwayat Dividen</h2>
-              <button
-                onClick={() => setShowAllTx(!showAllTx)}
-                className="text-green-600 text-sm hover:underline"
-              >
-                {showAllTx ? 'Sembunyikan' : 'Lihat Semua'}
-              </button>
+              <div className="flex items-center gap-3">
+                <div className="w-48">
+                  <Select
+                    label=""
+                    value={selectedSymbol}
+                    onChange={e => setSelectedSymbol(e.target.value)}
+                    options={symbolOptions}
+                  />
+                </div>
+                <button
+                  onClick={() => setShowAllTx(!showAllTx)}
+                  className="text-green-600 text-sm hover:underline whitespace-nowrap"
+                >
+                  {showAllTx ? 'Sembunyikan' : 'Lihat Semua'}
+                </button>
+              </div>
             </div>
             {showAllTx && (
               <div className="overflow-x-auto">
@@ -123,19 +150,27 @@ export default function DividendsPage() {
                     <tr className="text-left border-b border-gray-200">
                       <th className="pb-2 font-semibold text-gray-600">Tanggal</th>
                       <th className="pb-2 font-semibold text-gray-600">Saham</th>
-                      <th className="pb-2 font-semibold text-gray-600 text-right">Jumlah</th>
+                      <th className="pb-2 font-semibold text-gray-600">Jumlah</th>
                       <th className="pb-2 font-semibold text-gray-600">Catatan</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {transactions.map((tx) => (
-                      <tr key={tx.id} className="hover:bg-gray-50">
-                        <td className="py-2">{formatDate(tx.date)}</td>
-                        <td className="py-2 font-medium">{tx.symbol}</td>
-                        <td className="py-2 text-right">{formatCurrency(tx.dividendAmount)}</td>
-                        <td className="py-2 text-gray-500">{tx.notes || '—'}</td>
+                    {filteredTransactions.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-4 text-center text-gray-500">
+                          Tidak ada transaksi dividen untuk filter ini.
+                        </td>
                       </tr>
-                    ))}
+                    ) : (
+                      filteredTransactions.map((tx) => (
+                        <tr key={tx.id} className="hover:bg-gray-50">
+                          <td className="py-2">{formatDate(tx.date)}</td>
+                          <td className="py-2 font-medium">{tx.symbol}</td>
+                          <td className="py-2 ">{formatCurrency(tx.dividendAmount)}</td>
+                          <td className="py-2 text-gray-500">{tx.notes || '—'}</td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
