@@ -9,7 +9,9 @@ import {
   IncomeStatement,
   CashFlow,
 } from '@/services/reportService';
+import { db } from '@/lib/db';
 import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
 
 export default function ReportsPage() {
@@ -19,9 +21,25 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(false);
 
   // Filter state
-  const today = new Date().toISOString().slice(0, 10);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [selectedYear, setSelectedYear] = useState(''); // tahun yang dipilih, '' = semua
+  const [availableYears, setAvailableYears] = useState<string[]>([]);
+
+  // Ambil daftar tahun yang tersedia dari transaksi & jurnal
+  useEffect(() => {
+    const fetchYears = async () => {
+      const transactions = await db.transactions.toArray();
+      const journals = await db.cashJournals.toArray();
+      const yearsSet = new Set<string>();
+      [...transactions, ...journals].forEach(item => {
+        const year = new Date(item.date).getFullYear().toString();
+        yearsSet.add(year);
+      });
+      setAvailableYears(Array.from(yearsSet).sort());
+    };
+    fetchYears();
+  }, []);
 
   const loadReports = useCallback(async (start?: Date, end?: Date) => {
     setLoading(true);
@@ -53,7 +71,26 @@ export default function ReportsPage() {
   const handleReset = () => {
     setStartDate('');
     setEndDate('');
+    setSelectedYear('');
     loadReports();
+  };
+
+  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const year = e.target.value;
+    setSelectedYear(year);
+    if (year === '') {
+      // Reset tanggal
+      setStartDate('');
+      setEndDate('');
+      loadReports();
+    } else {
+      // Set start dan end date untuk tahun tersebut
+      const start = `${year}-01-01`;
+      const end = `${year}-12-31`;
+      setStartDate(start);
+      setEndDate(end);
+      loadReports(new Date(start), new Date(end));
+    }
   };
 
   const formatCurrency = (val: number) =>
@@ -63,15 +100,29 @@ export default function ReportsPage() {
       minimumFractionDigits: 0,
     }).format(val);
 
+  // Opsi tahun untuk Select
+  const yearOptions = [
+    { value: '', label: 'Semua Tahun' },
+    ...availableYears.map(y => ({ value: y, label: y })),
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold text-gray-800">Laporan Keuangan</h1>
       </div>
 
-      {/* Filter Periode */}
+      {/* Filter Periode + Tahun */}
       <div className="bg-white rounded-xl shadow p-4">
         <div className="flex flex-wrap items-end gap-4">
+          <div className="w-full sm:w-auto">
+            <Select
+              label="Pilih Tahun"
+              value={selectedYear}
+              onChange={handleYearChange}
+              options={yearOptions}
+            />
+          </div>
           <Input
             label="Tanggal Mulai"
             type="date"
@@ -91,6 +142,9 @@ export default function ReportsPage() {
             Reset
           </Button>
         </div>
+        <p className="text-xs text-gray-500 mt-2">
+          Pilih tahun untuk mengisi otomatis rentang, atau atur manual.
+        </p>
       </div>
 
       {loading ? (
