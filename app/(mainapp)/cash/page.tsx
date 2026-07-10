@@ -1,16 +1,23 @@
 // app/cash/page.tsx
 'use client';
-import React, { useEffect, useState } from 'react';
-import { getCashJournals, addCashJournal, getCurrentBalance, recalculateCashBalances } from '@/services/cashService';
+import React, { useEffect, useState, useMemo } from 'react';
+import {
+  getCashJournals,
+  addCashJournal,
+  getCurrentBalance,
+  recalculateCashBalances,
+  deleteCashJournal, // ← tambahkan import
+} from '@/services/cashService';
 import { CashJournal } from '@/types';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import toast from 'react-hot-toast';
 import Modal from '@/components/ui/Modal';
 import Select from '@/components/ui/Select';
+import ConfirmDialog from '@/components/ui/ConfirmDialog'; // ← tambahkan
 
 export default function CashPage() {
-  const [journals, setJournals] = useState<CashJournal[]>([]);
+  const [allJournals, setAllJournals] = useState<CashJournal[]>([]);
   const [balance, setBalance] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -21,8 +28,13 @@ export default function CashPage() {
   const [formAmount, setFormAmount] = useState<number>(0);
   const [formType, setFormType] = useState<'DEPOSIT' | 'WITHDRAWAL'>('DEPOSIT');
 
-  // Sort state: 'desc' = terbaru di atas (default), 'asc' = terlama di atas
+  // Sort & Filter state
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [filterType, setFilterType] = useState<string>('');
+
+  // Hapus state
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   // Tombol rahasia
   const [secretClickCount, setSecretClickCount] = useState(0);
@@ -32,34 +44,28 @@ export default function CashPage() {
   const loadData = async () => {
     setLoading(true);
     const [j, bal] = await Promise.all([getCashJournals(), getCurrentBalance()]);
-    // Urutkan sesuai sortOrder
-    const sorted = [...j].sort((a, b) => {
-      const dateA = new Date(a.date).getTime();
-      const dateB = new Date(b.date).getTime();
-      if (dateA !== dateB) return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
-      return sortOrder === 'asc' ? (a.id ?? 0) - (b.id ?? 0) : (b.id ?? 0) - (a.id ?? 0);
-    });
-    setJournals(sorted);
+    setAllJournals(j);
     setBalance(bal);
     setLoading(false);
   };
 
   useEffect(() => {
     loadData();
-  }, [sortOrder]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Saat sortOrder berubah, muat ulang tanpa loading setLoading agar tidak flicker (opsional, bisa langsung sort state)
-  useEffect(() => {
-    // Sort langsung tanpa fetch ulang jika data sudah ada
-    if (journals.length > 0) {
-      setJournals(prev => [...prev].sort((a, b) => {
-        const dateA = new Date(a.date).getTime();
-        const dateB = new Date(b.date).getTime();
-        if (dateA !== dateB) return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
-        return sortOrder === 'asc' ? (a.id ?? 0) - (b.id ?? 0) : (b.id ?? 0) - (a.id ?? 0);
-      }));
+  const filteredJournals = useMemo(() => {
+    let data = [...allJournals];
+    if (filterType) {
+      data = data.filter(item => item.type === filterType);
     }
-  }, [sortOrder]); // eslint-disable-line react-hooks/exhaustive-deps
+    data.sort((a, b) => {
+      const dateA = new Date(a.date).getTime();
+      const dateB = new Date(b.date).getTime();
+      if (dateA !== dateB) return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
+      return sortOrder === 'asc' ? (a.id ?? 0) - (b.id ?? 0) : (b.id ?? 0) - (a.id ?? 0);
+    });
+    return data;
+  }, [allJournals, sortOrder, filterType]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,6 +84,23 @@ export default function CashPage() {
       loadData();
     } catch (error) {
       toast.error('Gagal menyimpan');
+    }
+  };
+
+  // Handler hapus
+  const handleDeleteRequest = (id: number) => {
+    setDeleteId(id);
+    setShowDeleteDialog(true);
+  };
+
+  const executeDelete = async () => {
+    if (deleteId === null) return;
+    try {
+      await deleteCashJournal(deleteId);
+      toast.success('Transaksi dihapus');
+      loadData();
+    } catch (error) {
+      toast.error('Gagal menghapus');
     }
   };
 
@@ -117,6 +140,15 @@ export default function CashPage() {
   const formatDate = (date: Date) =>
     new Date(date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 
+  const typeOptions = [
+    { value: '', label: 'Semua Tipe' },
+    { value: 'DEPOSIT', label: 'Setoran' },
+    { value: 'WITHDRAWAL', label: 'Penarikan' },
+    { value: 'BUY', label: 'Pembelian' },
+    { value: 'SELL', label: 'Penjualan' },
+    { value: 'DIVIDEND', label: 'Dividen' },
+  ];
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
@@ -130,7 +162,6 @@ export default function CashPage() {
         <Button onClick={() => setShowForm(true)}>+ Setoran / Penarikan</Button>
       </div>
 
-      {/* Tombol rahasia perbaiki saldo */}
       {showRecalculateBtn && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 flex items-center justify-between">
           <p className="text-sm text-yellow-800">
@@ -142,31 +173,44 @@ export default function CashPage() {
         </div>
       )}
 
-      {/* Saldo Saat Ini */}
       <div className="bg-gradient-to-r from-emerald-500 to-green-700 text-white rounded-xl shadow p-6">
         <p className="text-sm opacity-90">Saldo Kas Saat Ini</p>
         <p className="text-3xl font-bold">{formatCurrency(balance)}</p>
       </div>
 
-      {/* Riwayat Jurnal Kas */}
       <section className="bg-white rounded-xl shadow p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4">
-          <h2 className="text-xl font-semibold text-gray-800">Riwayat Kas</h2>
-          <button
-            onClick={() => setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'))}
-            className="mt-2 sm:mt-0 flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-            </svg>
-            {sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}
-          </button>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-3">
+          <div>
+            <h2 className="text-xl font-semibold text-gray-800">Riwayat Kas</h2>
+            <p className="text-xs text-gray-500 mt-1">
+              Jika terdapat kesalahan, hapus transaksi lalu catat ulang.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-36">
+              <Select
+                label=""
+                value={filterType}
+                onChange={e => setFilterType(e.target.value)}
+                options={typeOptions}
+              />
+            </div>
+            <button
+              onClick={() => setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'))}
+              className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 transition-colors px-2 py-1"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+              </svg>
+              {sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}
+            </button>
+          </div>
         </div>
 
         {loading ? (
           <p className="text-gray-500">Memuat...</p>
-        ) : journals.length === 0 ? (
-          <p className="text-gray-500">Belum ada catatan kas.</p>
+        ) : filteredJournals.length === 0 ? (
+          <p className="text-gray-500">Tidak ada catatan kas yang sesuai.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
@@ -176,10 +220,11 @@ export default function CashPage() {
                   <th className="pb-2 font-semibold text-gray-600">Keterangan</th>
                   <th className="pb-2 font-semibold text-gray-600 text-right">Jumlah</th>
                   <th className="pb-2 font-semibold text-gray-600 text-right">Saldo Akhir</th>
+                  <th className="pb-2 font-semibold text-gray-600 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {journals.map((item) => (
+                {filteredJournals.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="py-2">{formatDate(item.date)}</td>
                     <td className="py-2">{item.description}</td>
@@ -187,6 +232,14 @@ export default function CashPage() {
                       {item.amount >= 0 ? '+' : ''}{formatCurrency(item.amount)}
                     </td>
                     <td className="py-2 text-right font-medium">{formatCurrency(item.balanceAfter)}</td>
+                    <td className="py-2 text-center">
+                      <button
+                        onClick={() => handleDeleteRequest(item.id!)}
+                        className="text-red-600 hover:text-red-800 text-xs"
+                      >
+                        Hapus
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -237,6 +290,17 @@ export default function CashPage() {
           </form>
         </Modal>
       )}
+
+      {/* Confirm Dialog Hapus */}
+      <ConfirmDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        title="Hapus Transaksi"
+        message="Transaksi yang dihapus tidak dapat dikembalikan. Lanjutkan?"
+        confirmLabel="Hapus"
+        variant="danger"
+        onConfirm={executeDelete}
+      />
     </div>
   );
 }

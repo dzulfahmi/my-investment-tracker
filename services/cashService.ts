@@ -51,3 +51,9 @@ export async function getCurrentBalance(): Promise<number> {
   // Karena sudah terurut, ambil balanceAfter terakhir
   return all[all.length - 1].balanceAfter;
 }
+
+// services/cashService.ts (tambahkan)
+export async function deleteCashJournal(id: number): Promise<void> {
+  await db.cashJournals.delete(id);
+  await recalculateCashBalances();
+}
