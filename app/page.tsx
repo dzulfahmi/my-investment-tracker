@@ -265,29 +265,29 @@ export default function Dashboard() {
       </div>
 
       {/* Tabel Portofolio */}
-      <div className="bg-white rounded-xl shadow p-6">
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">Portofolio Saham</h2>
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-4">Portofolio Saham</h2>
         {portfolio.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead>
-                <tr className="text-left border-b border-gray-200">
-                  <th className="pb-3 font-semibold text-gray-600">Kode</th>
-                  <th className="pb-3 font-semibold text-gray-600 text-right">Jumlah (lbr)</th>
-                  <th className="pb-3 font-semibold text-gray-600 text-right">Harga Rata‑rata</th>
-                  <th className="pb-3 font-semibold text-gray-600 text-right">Nilai Buku</th>
-                  <th className="pb-3 font-semibold text-gray-600 text-right">Alokasi</th>
+                <tr className="text-left border-b border-gray-200 dark:border-gray-700">
+                  <th className="pb-3 font-semibold text-gray-600 dark:text-gray-300">Kode</th>
+                  <th className="pb-3 font-semibold text-gray-600 dark:text-gray-300 text-right">Jumlah (lbr)</th>
+                  <th className="pb-3 font-semibold text-gray-600 dark:text-gray-300 text-right">Harga Rata‑rata</th>
+                  <th className="pb-3 font-semibold text-gray-600 dark:text-gray-300 text-right">Nilai Buku</th>
+                  <th className="pb-3 font-semibold text-gray-600 dark:text-gray-300 text-right">Alokasi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                 {portfolio.map((item) => (
-                  <tr key={item.stockId} className="hover:bg-gray-50">
-                    <td className="py-3 font-medium">{item.symbol}</td>
-                    <td className="py-3 text-right">{formatNumber(item.netQuantity)}</td>
-                    <td className="py-3 text-right">{formatCurrency(item.avgCost)}</td>
-                    <td className="py-3 text-right">{formatCurrency(item.bookValue)}</td>
+                  <tr key={item.stockId} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                    <td className="py-3 font-medium text-gray-900 dark:text-gray-100">{item.symbol}</td>
+                    <td className="py-3 text-right text-gray-900 dark:text-gray-100">{formatNumber(item.netQuantity)}</td>
+                    <td className="py-3 text-right text-gray-900 dark:text-gray-100">{formatCurrency(item.avgCost)}</td>
+                    <td className="py-3 text-right text-gray-900 dark:text-gray-100">{formatCurrency(item.bookValue)}</td>
                     <td className="py-3 text-right">
-                      <span className="inline-block bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded-full">
+                      <span className="inline-block bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 text-xs px-2 py-0.5 rounded-full">
                         {formatPercent(item.allocation)}
                       </span>
                     </td>
@@ -297,16 +297,14 @@ export default function Dashboard() {
             </table>
           </div>
         ) : (
-          <p className="text-gray-500">Belum ada saham dalam portofolio.</p>
+          <p className="text-gray-500 dark:text-gray-400">Belum ada saham dalam portofolio.</p>
         )}
       </div>
 
-      {/* Panel Bawah */}
-            {/* Nilai Pasar Portofolio - Full Width */}
-      <div className="bg-white rounded-xl shadow p-6">
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">Nilai Pasar Portofolio</h2>
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-4">Nilai Pasar Portofolio</h2>
         {marketLoading ? (
-          <div className="flex items-center text-indigo-600">
+          <div className="flex items-center text-indigo-600 dark:text-indigo-400">
             <svg className="w-5 h-5 mr-2 animate-spin" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
@@ -315,21 +313,20 @@ export default function Dashboard() {
           </div>
         ) : marketValueTotal != null ? (
           <>
-            {/* Ringkasan */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm text-gray-500">Total Nilai Pasar</p>
-                <p className="text-2xl font-bold text-indigo-700">{formatCurrency(marketValueTotal)}</p>
+              <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                <p className="text-sm text-gray-500 dark:text-gray-400">Total Nilai Pasar</p>
+                <p className="text-2xl font-bold text-indigo-700 dark:text-indigo-400">{formatCurrency(marketValueTotal)}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm text-gray-500">Unrealized Gain/Loss</p>
-                <p className={`text-2xl font-bold ${unrealizedGain != null && unrealizedGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                <p className="text-sm text-gray-500 dark:text-gray-400">Unrealized Gain/Loss</p>
+                <p className={`text-2xl font-bold ${unrealizedGain != null && unrealizedGain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                   {unrealizedGain != null ? (unrealizedGain >= 0 ? '+' : '') + formatCurrency(unrealizedGain) : '—'}
                 </p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm text-gray-500">Persentase</p>
-                <p className={`text-2xl font-bold ${unrealizedGain != null && unrealizedGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                <p className="text-sm text-gray-500 dark:text-gray-400">Persentase</p>
+                <p className={`text-2xl font-bold ${unrealizedGain != null && unrealizedGain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                   {portfolio.reduce((sum, item) => sum + item.bookValue, 0) > 0 && unrealizedGain != null
                     ? (unrealizedGain / portfolio.reduce((sum, item) => sum + item.bookValue, 0) * 100).toFixed(2) + '%'
                     : '—'}
@@ -337,37 +334,36 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* Tabel Detail */}
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="text-left border-b border-gray-200">
-                    <th className="pb-2 font-semibold text-gray-600">Kode</th>
-                    <th className="pb-2 font-semibold text-gray-600 text-right">Jumlah</th>
-                    <th className="pb-2 font-semibold text-gray-600 text-right">Harga Pasar</th>
-                    <th className="pb-2 font-semibold text-gray-600 text-right">Nilai Pasar</th>
-                    <th className="pb-2 font-semibold text-gray-600 text-right">Nilai Buku</th>
-                    <th className="pb-2 font-semibold text-gray-600 text-right">Gain/Loss</th>
-                    <th className="pb-2 font-semibold text-gray-600 text-right">%</th>
+                  <tr className="text-left border-b border-gray-200 dark:border-gray-700">
+                    <th className="pb-2 font-semibold text-gray-600 dark:text-gray-300">Kode</th>
+                    <th className="pb-2 font-semibold text-gray-600 dark:text-gray-300 text-right">Jumlah</th>
+                    <th className="pb-2 font-semibold text-gray-600 dark:text-gray-300 text-right">Harga Pasar</th>
+                    <th className="pb-2 font-semibold text-gray-600 dark:text-gray-300 text-right">Nilai Pasar</th>
+                    <th className="pb-2 font-semibold text-gray-600 dark:text-gray-300 text-right">Nilai Buku</th>
+                    <th className="pb-2 font-semibold text-gray-600 dark:text-gray-300 text-right">Gain/Loss</th>
+                    <th className="pb-2 font-semibold text-gray-600 dark:text-gray-300 text-right">%</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                   {portfolio.map((item) => {
                     const marketPrice = marketPrices[item.symbol];
                     const marketValue = marketPrice != null ? item.netQuantity * marketPrice : null;
                     const gain = marketValue != null ? marketValue - item.bookValue : null;
                     const gainPercent = item.bookValue > 0 && gain != null ? (gain / item.bookValue) * 100 : null;
                     return (
-                      <tr key={item.stockId} className="hover:bg-gray-50">
-                        <td className="py-2 font-medium">{item.symbol}</td>
-                        <td className="py-2 text-right">{formatNumber(item.netQuantity)}</td>
-                        <td className="py-2 text-right">{marketPrice != null ? formatCurrency(marketPrice) : '—'}</td>
-                        <td className="py-2 text-right">{marketValue != null ? formatCurrency(marketValue) : '—'}</td>
-                        <td className="py-2 text-right">{formatCurrency(item.bookValue)}</td>
-                        <td className={`py-2 text-right font-medium ${gain != null && gain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      <tr key={item.stockId} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                        <td className="py-2 font-medium text-gray-900 dark:text-gray-100">{item.symbol}</td>
+                        <td className="py-2 text-right text-gray-900 dark:text-gray-100">{formatNumber(item.netQuantity)}</td>
+                        <td className="py-2 text-right text-gray-900 dark:text-gray-100">{marketPrice != null ? formatCurrency(marketPrice) : '—'}</td>
+                        <td className="py-2 text-right text-gray-900 dark:text-gray-100">{marketValue != null ? formatCurrency(marketValue) : '—'}</td>
+                        <td className="py-2 text-right text-gray-900 dark:text-gray-100">{formatCurrency(item.bookValue)}</td>
+                        <td className={`py-2 text-right font-medium ${gain != null && gain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                           {gain != null ? (gain >= 0 ? '+' : '') + formatCurrency(gain) : '—'}
                         </td>
-                        <td className={`py-2 text-right font-medium ${gainPercent != null && gainPercent >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        <td className={`py-2 text-right font-medium ${gainPercent != null && gainPercent >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                           {gainPercent != null ? gainPercent.toFixed(2) + '%' : '—'}
                         </td>
                       </tr>
@@ -376,10 +372,10 @@ export default function Dashboard() {
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-gray-400 mt-4">Harga pasar berdasarkan data terkini (delay 15 menit)</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-4">Harga pasar berdasarkan data terkini (delay 15 menit)</p>
           </>
         ) : (
-          <p className="text-gray-500 text-sm">Tidak dapat mengambil data harga. Pastikan koneksi internet tersedia.</p>
+          <p className="text-gray-500 dark:text-gray-400 text-sm">Tidak dapat mengambil data harga. Pastikan koneksi internet tersedia.</p>
         )}
       </div>
 

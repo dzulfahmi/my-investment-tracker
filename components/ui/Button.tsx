@@ -10,7 +10,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary: 'bg-green-600 hover:bg-green-700 text-white focus:ring-green-500',
-  secondary: 'bg-gray-200 hover:bg-gray-300 text-gray-800 focus:ring-gray-400',
+  secondary: 'btn-secondary focus:ring-gray-400',  // ← pakai kelas global
   danger: 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500',
   success: 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500',
   warning: 'bg-yellow-500 hover:bg-yellow-600 text-white focus:ring-yellow-500',
