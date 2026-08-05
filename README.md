@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 📊 My Investment Tracker Syariah
 
-## Getting Started
+Aplikasi web untuk mencatat arus kas investasi saham syariah secara lokal, lengkap dengan laporan keuangan, performa saham DES (Daftar Efek Syariah), dan analisis portofolio berbasis AI. Dibangun dengan **Next.js 14+**, **TypeScript**, **Tailwind CSS**, dan **Dexie.js** (IndexedDB) agar data tetap aman di perangkat Anda.
 
-First, run the development server:
+---
 
+## ✨ Fitur Utama
+
+### 📈 Manajemen Transaksi
+- Catat transaksi **Beli**, **Jual**, dan **Dividen** saham.
+- Perhitungan otomatis total dana keluar/masuk termasuk biaya (fee).
+- Autocomplete kode saham berdasarkan riwayat transaksi.
+- Hapus transaksi dengan konfirmasi.
+
+### 📊 Dashboard Interaktif
+- Ringkasan: Saldo Kas, Total Investasi, Total Dividen, Total Fee, dan Saham Aktif.
+- Portofolio saham: jumlah lembar, harga rata‑rata, nilai buku, dan alokasi (%).
+- Nilai pasar portofolio terkini (harga dari Yahoo Finance via API proxy).
+- Tampilan unrealized gain/loss dan persentase.
+
+### 💰 Kelola Kas (RDN)
+- Catat setoran dan penarikan uang ke RDN Syariah.
+- Riwayat kas lengkap dengan filter tipe (Setoran, Penarikan, Pembelian, Penjualan, Dividen).
+- Sorting dan filter per saham.
+- Perbaikan saldo otomatis jika input mundur (recalculate).
+
+### 📋 Laporan Keuangan Lengkap
+- **Neraca** – posisi aset, liabilitas, dan ekuitas.
+- **Laporan Laba Rugi** – pendapatan dividen, keuntungan realisasi, beban fee, laba bersih.
+- **Arus Kas** – setoran, penjualan, dividen, pembelian, penarikan, saldo awal & akhir.
+- Filter periode & pilih tahun.
+- Kesimpulan otomatis tentang kesehatan investasi.
+
+### 🕌 Performa Saham Syariah
+- Daftar saham dalam Daftar Efek Syariah (DES) yang dapat diperbarui.
+- Harga pasar terkini, perubahan harga (Rp & %).
+- Indikator jika saham dimiliki di portofolio Anda.
+
+### 🔍 Analisis AI (Opsional)
+- Kirim data portofolio ke OpenAI (GPT‑4o‑mini) untuk mendapatkan analisis menyeluruh.
+- Skor kesehatan portofolio, rekomendasi alokasi aset, saran strategi, dan peringatan.
+- Semua hasil disimpan dan dapat ditinjau ulang.
+
+### 📥 Ekspor & Impor Data
+- Ekspor seluruh data ke file JSON (backup).
+- Impor data dari file JSON (restore).
+- Backup otomatis ke `localStorage` untuk mencegah kehilangan data.
+
+### 🌙 Dark Mode
+- Dukungan penuh dark mode mengikuti preferensi sistem (atau toggle manual).
+
+---
+
+## 🛠️ Teknologi
+
+| Kategori          | Teknologi                                 |
+| ----------------- | ----------------------------------------- |
+| Framework         | Next.js 14 (App Router)                   |
+| Bahasa            | TypeScript                                |
+| Styling           | Tailwind CSS                              |
+| Database Lokal    | Dexie.js (IndexedDB wrapper)              |
+| Notifikasi        | react-hot-toast                           |
+| API Harga Saham   | Yahoo Finance (via server proxy)          |
+| Analisis AI       | OpenAI API (gpt-4o-mini)                  |
+| Deployment        | Vercel / Netlify                          |
+
+---
+
+## 🚀 Instalasi & Menjalankan
+
+### 1. Clone repositori
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+git clone https://github.com/username/my-investment-tracker.git
+cd my-investment-tracker
