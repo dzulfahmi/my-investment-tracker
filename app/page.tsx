@@ -30,7 +30,7 @@ export default function Dashboard() {
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketError, setMarketError] = useState<string | null>(null);
 
-  // useEffect setelah portfolio didapat
+  // Ambil data harga pasar (tetap sama)
   useEffect(() => {
     if (portfolio.length === 0) {
       setMarketValueTotal(null);
@@ -80,25 +80,25 @@ export default function Dashboard() {
     fetchMarketPrices();
   }, [portfolio]);
 
+  // Kalkulasi Portofolio yang Diperbaiki
   useEffect(() => {
     async function load() {
-      // Saldo kas terkini
+      // 1. Saldo kas terkini
       const lastCash = await db.cashJournals.orderBy('date').reverse().first();
       setCash(lastCash?.balanceAfter ?? 0);
 
-      const allTransactions = await db.transactions.toArray();
+      // 2. Ambil transaksi berurutan (kronologis) sangat penting untuk akurasi Avg Price
+      const allTransactions = await db.transactions.orderBy('date').toArray();
       const stocks = await db.stocks.toArray();
       const stockMap = new Map(stocks.map(s => [s.id!, s.symbol]));
 
-      const stockDataMap = new Map<
-        number,
-        { buyQty: number; sellQty: number; totalBuyCost: number }
-      >();
+      // Map untuk menyimpan running balance per saham
+      const stockDataMap = new Map<number, { qty: number; avgCost: number }>();
 
       let totalDividenCalc = 0;
-      let totalInvestCalc = 0;
       let totalFeeCalc = 0;
 
+      // 3. Proses Transaksi
       for (const t of allTransactions) {
         if (t.type === 'DIVIDEND') {
           totalDividenCalc += t.dividendAmount ?? 0;
@@ -109,60 +109,69 @@ export default function Dashboard() {
           totalFeeCalc += t.fee || 0;
         }
 
-        const entry = stockDataMap.get(t.stockId) || {
-          buyQty: 0,
-          sellQty: 0,
-          totalBuyCost: 0,
-        };
+        const pos = stockDataMap.get(t.stockId) || { qty: 0, avgCost: 0 };
 
         if (t.type === 'BUY') {
-          entry.buyQty += t.quantity;
-          entry.totalBuyCost += t.quantity * t.price + t.fee;
+          const totalBuyValue = (t.quantity * t.price) + (t.fee || 0);
+          
+          if (pos.qty === 0) {
+            // Logic Reset: Modal murni baru jika sebelumnya habis
+            pos.avgCost = totalBuyValue / t.quantity;
+          } else {
+            // Logic Moving Average
+            const currentCapital = pos.qty * pos.avgCost;
+            pos.avgCost = (currentCapital + totalBuyValue) / (pos.qty + t.quantity);
+          }
+          pos.qty += t.quantity;
+          
         } else if (t.type === 'SELL') {
-          entry.sellQty += t.quantity;
+          pos.qty -= t.quantity;
+          
+          // Pencegahan selisih desimal & Reset avgCost jika barang habis
+          if (pos.qty <= 0) {
+            pos.qty = 0;
+            pos.avgCost = 0; 
+          }
         }
 
-        stockDataMap.set(t.stockId, entry);
+        stockDataMap.set(t.stockId, pos);
       }
 
       setTotalDividen(totalDividenCalc);
       setTotalFee(totalFeeCalc);
 
-      // Proses portofolio
+      // 4. Proses Portofolio Aktif
       const portfolioItems: PortfolioItem[] = [];
       let activeCount = 0;
       let totalLembar = 0;
+      let totalInvestCalc = 0; // Total nilai buku modal saat ini
 
-      for (const [stockId, data] of stockDataMap.entries()) {
-        const netQty = data.buyQty - data.sellQty;
-        totalInvestCalc += data.totalBuyCost;
-
-        if (netQty > 0) {
+      for (const [stockId, pos] of stockDataMap.entries()) {
+        if (pos.qty > 0) {
           activeCount++;
-          totalLembar += netQty;
+          totalLembar += pos.qty;
 
           const symbol = stockMap.get(stockId) || '???';
-          const avgCost = data.buyQty > 0 ? data.totalBuyCost / data.buyQty : 0;
-          const bookValue = avgCost * netQty;
+          const bookValue = pos.qty * pos.avgCost;
+          totalInvestCalc += bookValue;
 
           portfolioItems.push({
             stockId,
             symbol,
-            netQuantity: netQty,
-            totalBuyCost: data.totalBuyCost,
-            avgCost,
+            netQuantity: pos.qty,
+            totalBuyCost: bookValue, // Disesuaikan: memakai bookValue saat ini
+            avgCost: pos.avgCost,
             bookValue,
             allocation: 0,
           });
         }
       }
 
-      const totalBookValue = portfolioItems.reduce((sum, item) => sum + item.bookValue, 0);
-
+      // 5. Hitung Persentase Alokasi
       const finalPortfolio = portfolioItems
         .map(item => ({
           ...item,
-          allocation: totalBookValue > 0 ? (item.bookValue / totalBookValue) * 100 : 0,
+          allocation: totalInvestCalc > 0 ? (item.bookValue / totalInvestCalc) * 100 : 0,
         }))
         .sort((a, b) => b.allocation - a.allocation);
 
@@ -221,7 +230,7 @@ export default function Dashboard() {
         <StatCard
           title="Total Investasi"
           value={formatCurrency(totalInvest)}
-          subtitle="Total pembelian saham"
+          subtitle="Nilai modal aktif berjalan"
           gradient="from-sky-500 to-blue-700"
           icon={
             <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">

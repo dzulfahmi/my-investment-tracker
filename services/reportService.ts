@@ -1,5 +1,6 @@
 // services/reportService.ts
 import { db } from '@/lib/db';
+import { calculatePositionsChronologically } from '@/utils/calcHelper';
 
 export interface BalanceSheet {
   aset: {
@@ -61,104 +62,57 @@ async function getCashBalanceAt(date?: Date): Promise<number> {
 }
 
 /** NERACA – posisi keuangan pada akhir periode */
-export async function getBalanceSheet(
-  startDate?: Date,
-  endDate?: Date
-): Promise<BalanceSheet> {
-  const allTransactions = await db.transactions.toArray();
-
-  // Transaksi yang terjadi sampai akhir periode (untuk posisi aset)
-  const transUntilEnd = endDate
-    ? allTransactions.filter(t => new Date(t.date) <= endDate)
-    : allTransactions;
-
+export async function getBalanceSheet(startDate?: Date, endDate?: Date): Promise<BalanceSheet> {
+  // WAJIB orderBy('date')
+  const allTransactions = await db.transactions.orderBy('date').toArray();
+  const transUntilEnd = endDate ? allTransactions.filter(t => new Date(t.date) <= endDate) : allTransactions;
+  
   const kas = await getCashBalanceAt(endDate);
-
-  // Nilai buku portofolio dari transaksi hingga endDate
-  const stockMap = new Map<
-    number,
-    { buyQty: number; totalBuyCost: number; sellQty: number }
-  >();
-  for (const t of transUntilEnd) {
-    if (t.type === 'DIVIDEND') continue;
-    const entry = stockMap.get(t.stockId) || {
-      buyQty: 0,
-      totalBuyCost: 0,
-      sellQty: 0,
-    };
-    if (t.type === 'BUY') {
-      entry.buyQty += t.quantity;
-      entry.totalBuyCost += t.quantity * t.price + t.fee;
-    } else if (t.type === 'SELL') {
-      entry.sellQty += t.quantity;
-    }
-    stockMap.set(t.stockId, entry);
-  }
-
+  
+  // Gunakan helper
+  const positions = calculatePositionsChronologically(transUntilEnd);
+  
   let nilaiPortofolio = 0;
-  for (const [, data] of stockMap.entries()) {
-    const netQty = data.buyQty - data.sellQty;
-    if (netQty > 0 && data.buyQty > 0) {
-      const avgCost = data.totalBuyCost / data.buyQty;
-      nilaiPortofolio += avgCost * netQty;
+  for (const [, pos] of positions.entries()) {
+    if (pos.qty > 0) {
+      nilaiPortofolio += (pos.qty * pos.avgCost);
     }
   }
 
   const totalAset = kas + nilaiPortofolio;
-  const liabilitas = 0; // dapat disesuaikan
-  const ekuitas = totalAset - liabilitas;
-
-  return { aset: { kas, nilaiPortofolio, totalAset }, liabilitas, ekuitas };
+  return { aset: { kas, nilaiPortofolio, totalAset }, liabilitas: 0, ekuitas: totalAset };
 }
 
 /** LABA RUGI – pendapatan & beban dalam periode */
-export async function getIncomeStatement(
-  startDate?: Date,
-  endDate?: Date
-): Promise<IncomeStatement> {
-  const allTransactions = await db.transactions.toArray();
-
-  // Untuk average cost, gunakan semua pembelian sampai endDate (posisi)
-  const transUntilEnd = endDate
-    ? allTransactions.filter(t => new Date(t.date) <= endDate)
-    : allTransactions;
-
-  const stockMap = new Map<number, { buyQty: number; totalBuyCost: number }>();
-  for (const t of transUntilEnd) {
-    if (t.type === 'BUY') {
-      const entry = stockMap.get(t.stockId) || { buyQty: 0, totalBuyCost: 0 };
-      entry.buyQty += t.quantity;
-      entry.totalBuyCost += t.quantity * t.price + t.fee;
-      stockMap.set(t.stockId, entry);
-    }
-  }
-
-  // Transaksi dalam rentang
+export async function getIncomeStatement(startDate?: Date, endDate?: Date): Promise<IncomeStatement> {
+  const allTransactions = await db.transactions.orderBy('date').toArray();
+  
+  // Ambil transaksi dalam range untuk dividen & fee
   const inRange = filterByRange(allTransactions, startDate, endDate);
-
   const pendapatanDividen = inRange
     .filter(t => t.type === 'DIVIDEND')
     .reduce((sum, t) => sum + (t.dividendAmount ?? 0), 0);
-
   const bebanFee = inRange
     .filter(t => t.type === 'BUY' || t.type === 'SELL')
     .reduce((sum, t) => sum + t.fee, 0);
 
+  // Untuk mencari laba rugi realisasi yang AKURAT di periode tertentu:
+  // Kita harus hitung dari awal masa hingga endDate
+  const transUntilEnd = endDate ? allTransactions.filter(t => new Date(t.date) <= endDate) : allTransactions;
+  const transUntilStart = startDate ? allTransactions.filter(t => new Date(t.date) < startDate) : [];
+  
+  const posAkhir = calculatePositionsChronologically(transUntilEnd);
+  const posAwal = calculatePositionsChronologically(transUntilStart);
+
   let keuntunganRealisasi = 0;
-  for (const t of inRange) {
-    if (t.type === 'SELL') {
-      const stock = stockMap.get(t.stockId);
-      if (stock && stock.buyQty > 0) {
-        const avgCost = stock.totalBuyCost / stock.buyQty;
-        keuntunganRealisasi += (t.quantity * t.price - t.fee) - avgCost * t.quantity;
-      }
-    }
+  // Laba realisasi periode ini = Total Laba Realisasi Akhir - Total Laba Realisasi Awal
+  for (const [stockId, pAkhir] of posAkhir.entries()) {
+    const labaAwal = posAwal.get(stockId)?.realizedGain || 0;
+    keuntunganRealisasi += (pAkhir.realizedGain - labaAwal);
   }
 
   const totalPendapatan = pendapatanDividen + keuntunganRealisasi;
-  const labaBersih = totalPendapatan - bebanFee;
-
-  return { pendapatanDividen, keuntunganRealisasi, totalPendapatan, bebanFee, labaBersih };
+  return { pendapatanDividen, keuntunganRealisasi, totalPendapatan, bebanFee, labaBersih: totalPendapatan - bebanFee };
 }
 
 /** ARUS KAS – pergerakan kas dalam periode */

@@ -1,5 +1,6 @@
 // services/dividendService.ts
 import { db } from '@/lib/db';
+import { calculatePositionsChronologically } from '@/utils/calcHelper';
 
 export interface DividendStockSummary {
   stockId: number;
@@ -29,6 +30,8 @@ export async function getDividendSummaries(): Promise<DividendStockSummary[]> {
   const allTransactions = await db.transactions.toArray();
   const stocks = await db.stocks.toArray();
   const stockMap = new Map(stocks.map(s => [s.id!, s]));
+
+  const positions = calculatePositionsChronologically(allTransactions);
 
   // Posisi saat ini (net quantity) untuk menghitung yield
   const posisiMap = new Map<number, { buyQty: number; totalBuyCost: number; sellQty: number }>();
@@ -72,28 +75,23 @@ export async function getDividendSummaries(): Promise<DividendStockSummary[]> {
   const summaries: DividendStockSummary[] = [];
   for (const [stockId, aggr] of aggrMap.entries()) {
     const stock = stockMap.get(stockId);
-    const symbol = stock?.symbol ?? '???';
-    const name = stock?.name ?? '';
+    const pos = positions.get(stockId);
 
-    // Yield on cost jika masih hold
-    const pos = posisiMap.get(stockId);
     let netQuantity: number | undefined;
     let avgCost: number | undefined;
     let yieldOnCost: number | undefined;
 
-    if (pos && pos.buyQty > 0) {
-      const netQty = pos.buyQty - pos.sellQty;
-      if (netQty > 0) {
-        netQuantity = netQty;
-        avgCost = pos.totalBuyCost / pos.buyQty;
-        yieldOnCost = (aggr.totalDividend / (avgCost * netQty)) * 100;
-      }
+    // Jika qty saat ini > 0, hitung yield menggunakan avgCost yang benar
+    if (pos && pos.qty > 0) {
+      netQuantity = pos.qty;
+      avgCost = pos.avgCost;
+      yieldOnCost = (aggr.totalDividend / (avgCost * netQuantity)) * 100;
     }
 
     summaries.push({
       stockId,
-      symbol,
-      name,
+      symbol: stock?.symbol ?? '???',
+      name: stock?.name ?? '',
       totalDividend: aggr.totalDividend,
       count: aggr.count,
       firstDividendDate: aggr.first,
@@ -103,8 +101,7 @@ export async function getDividendSummaries(): Promise<DividendStockSummary[]> {
       yieldOnCost,
     });
   }
-
-  // Urutkan dari total dividen terbesar
+  
   summaries.sort((a, b) => b.totalDividend - a.totalDividend);
   return summaries;
 }
