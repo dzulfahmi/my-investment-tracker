@@ -29,8 +29,8 @@ export async function recalculateCashBalances(): Promise<void> {
 export async function addCashJournal(
   date: Date,
   description: string,
-  amount: number, // positif = setoran, negatif = penarikan
-  type: 'DEPOSIT' | 'WITHDRAWAL'
+  amount: number, // positif = setoran/bunga, negatif = penarikan
+  type: 'DEPOSIT' | 'WITHDRAWAL' | 'INTEREST'
 ): Promise<number> {
   const id = await db.cashJournals.add({
     date,

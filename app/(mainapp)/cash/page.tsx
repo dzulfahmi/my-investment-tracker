@@ -6,7 +6,7 @@ import {
   addCashJournal,
   getCurrentBalance,
   recalculateCashBalances,
-  deleteCashJournal, // ← tambahkan import
+  deleteCashJournal,
 } from '@/services/cashService';
 import { CashJournal } from '@/types';
 import Button from '@/components/ui/Button';
@@ -14,7 +14,7 @@ import Input from '@/components/ui/Input';
 import toast from 'react-hot-toast';
 import Modal from '@/components/ui/Modal';
 import Select from '@/components/ui/Select';
-import ConfirmDialog from '@/components/ui/ConfirmDialog'; // ← tambahkan
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 export default function CashPage() {
   const [allJournals, setAllJournals] = useState<CashJournal[]>([]);
@@ -22,11 +22,11 @@ export default function CashPage() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
-  // Form state
+  // Form state - Tambahkan 'INTEREST' ke union type
   const [formDate, setFormDate] = useState(new Date().toISOString().slice(0, 10));
   const [formDescription, setFormDescription] = useState('Top Up RDN');
   const [formAmount, setFormAmount] = useState<number>(0);
-  const [formType, setFormType] = useState<'DEPOSIT' | 'WITHDRAWAL'>('DEPOSIT');
+  const [formType, setFormType] = useState<'DEPOSIT' | 'WITHDRAWAL' | 'INTEREST'>('DEPOSIT');
 
   // Sort & Filter state
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -69,11 +69,14 @@ export default function CashPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amount = formType === 'DEPOSIT' ? formAmount : -Math.abs(formAmount);
+    // Jika DEPOSIT atau INTEREST, nilainya positif. Jika WITHDRAWAL, negatif.
+    const amount = (formType === 'DEPOSIT' || formType === 'INTEREST') ? Math.abs(formAmount) : -Math.abs(formAmount);
+    
     if (amount === 0) {
       toast.error('Jumlah tidak boleh nol');
       return;
     }
+    
     try {
       await addCashJournal(new Date(formDate), formDescription, amount, formType);
       toast.success('Berhasil dicatat');
@@ -140,14 +143,29 @@ export default function CashPage() {
   const formatDate = (date: Date) =>
     new Date(date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 
+  // Update opsi filter
   const typeOptions = [
     { value: '', label: 'Semua Tipe' },
     { value: 'DEPOSIT', label: 'Setoran' },
     { value: 'WITHDRAWAL', label: 'Penarikan' },
+    { value: 'INTEREST', label: 'Imbal Hasil RDN' },
     { value: 'BUY', label: 'Pembelian' },
     { value: 'SELL', label: 'Penjualan' },
     { value: 'DIVIDEND', label: 'Dividen' },
   ];
+
+  // UX Tambahan: Otomatis mengubah deskripsi saat tipe diubah
+  const handleTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value as 'DEPOSIT' | 'WITHDRAWAL' | 'INTEREST';
+    setFormType(val);
+    if (val === 'INTEREST') {
+      setFormDescription('Imbal hasil RDN');
+    } else if (val === 'DEPOSIT') {
+      setFormDescription('Top Up RDN');
+    } else if (val === 'WITHDRAWAL') {
+      setFormDescription('WD BCA Fitra');
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -227,7 +245,15 @@ export default function CashPage() {
                 {filteredJournals.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="py-2">{formatDate(item.date)}</td>
-                    <td className="py-2">{item.description}</td>
+                    <td className="py-2">
+                      {item.description}
+                      {/* Opsi penanda badge untuk jenis tertentu */}
+                      {item.type === 'INTEREST' && (
+                        <span className="ml-2 inline-block px-2 py-0.5 bg-blue-100 text-blue-800 text-[10px] rounded-full">
+                          Yield
+                        </span>
+                      )}
+                    </td>
                     <td className={`py-2 text-right font-medium ${item.amount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                       {item.amount >= 0 ? '+' : ''}{formatCurrency(item.amount)}
                     </td>
@@ -250,15 +276,16 @@ export default function CashPage() {
 
       {/* Modal Form */}
       {showForm && (
-        <Modal onClose={() => setShowForm(false)} title="Catat Setoran / Penarikan">
+        <Modal onClose={() => setShowForm(false)} title="Catat Arus Kas">
           <form onSubmit={handleSubmit} className="space-y-4">
             <Select
               label="Tipe"
               value={formType}
-              onChange={e => setFormType(e.target.value as 'DEPOSIT' | 'WITHDRAWAL')}
+              onChange={handleTypeChange}
               options={[
                 { value: 'DEPOSIT', label: 'Setoran (Uang Masuk)' },
                 { value: 'WITHDRAWAL', label: 'Penarikan (Uang Keluar)' },
+                { value: 'INTEREST', label: 'Imbal Hasil RDN (Uang Masuk)' },
               ]}
             />
             <Input

@@ -27,7 +27,7 @@ export interface CashJournal {
   date: Date;
   description: string;
   amount: number;
-  type: 'DEPOSIT' | 'WITHDRAWAL' | 'BUY' | 'SELL' | 'DIVIDEND' | 'OTHER';
+  type: 'DEPOSIT' | 'WITHDRAWAL' | 'BUY' | 'SELL' | 'DIVIDEND' | 'INTEREST' | 'OTHER';
   balanceAfter: number;
   transactionId?: number; // opsional (jika sudah ditambahkan)
   createdAt: Date;
