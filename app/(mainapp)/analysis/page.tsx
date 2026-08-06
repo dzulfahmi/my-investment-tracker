@@ -5,6 +5,7 @@ import { getPortfolioSnapshot } from '@/services/analysisService';
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { ExtendedAnalysisData, StockRecommendation } from '@/types';
+import { formatCurrency } from '@/utils/formatHelper';
 
 interface StoredAnalysis {
   id?: number;
@@ -17,8 +18,8 @@ export default function AnalysisPage() {
   const [loading, setLoading] = useState(false);
   const [latestAnalysis, setLatestAnalysis] = useState<StoredAnalysis | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [fileContent, setFileContent] = useState<string>('');
   const [fileName, setFileName] = useState<string>('');
+  const [freeText, setFreeText] = useState('');
 
   useEffect(() => {
     const load = async () => {
@@ -33,31 +34,26 @@ export default function AnalysisPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result as string;
-      setFileContent(text);
-      toast.success(`File ${file.name} berhasil dibaca`);
-    };
-    reader.onerror = () => toast.error('Gagal membaca file');
-    if (file.type === 'application/pdf') {
-      toast.error('File PDF belum didukung. Silakan gunakan CSV/TXT.');
-      return;
-    }
-    reader.readAsText(file);
   };
 
   const handleAnalyze = async () => {
     setLoading(true);
     try {
       const snapshot = await getPortfolioSnapshot();
+      const formData = new FormData();
+      formData.append('portfolioData', JSON.stringify(snapshot));
+
+      const file = fileInputRef.current?.files?.[0];
+      if (file) {
+        formData.append('file', file);
+      }
+      if (freeText.trim()) {
+        formData.append('freeText', freeText.trim()); // ✅ kirim teks bebas
+      }
+
       const res = await fetch('/api/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          portfolioData: snapshot,
-          fileContent: fileContent || undefined,
-        }),
+        body: formData,
       });
       const result = await res.json();
       if (!result.success) throw new Error(result.error);
@@ -81,11 +77,6 @@ export default function AnalysisPage() {
       setLoading(false);
     }
   };
-
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
-
-  const formatPercent = (val: number) => val.toFixed(0) + '%';
 
   const Infographic = ({ data }: { data: ExtendedAnalysisData }) => (
     <div className="space-y-8">
@@ -135,7 +126,7 @@ export default function AnalysisPage() {
                   <th className="table-th">Saham</th>
                   <th className="table-th text-center">Aksi</th>
                   <th className="table-th text-right">Target Harga</th>
-                  <th className="table-th text-right">Keyakinan</th>
+                  <th className="table-th text-center">Keyakinan</th>
                   <th className="table-th">Alasan</th>
                 </tr>
               </thead>
@@ -153,7 +144,7 @@ export default function AnalysisPage() {
                       </span>
                     </td>
                     <td className="table-td text-right">{formatCurrency(rec.targetPrice)}</td>
-                    <td className="table-td text-right">{rec.confidence}%</td>
+                    <td className="table-td text-center">{rec.confidence}%</td>
                     <td className="table-td text-body">{rec.reason}</td>
                   </tr>
                 ))}
@@ -195,6 +186,11 @@ export default function AnalysisPage() {
       </div>
 
       <div className="card">
+        <h2 className="text-xl font-semibold text-heading mb-2">Rekomendasi Diversifikasi</h2>
+        <p className="text-body">{data.rekomendasiDiversifikasi}</p>
+      </div>
+
+      <div className="card">
         <h2 className="text-xl font-semibold text-heading mb-4">Saran Strategi</h2>
         <ul className="space-y-2">
           {data.saranStrategi.map((saran, idx) => (
@@ -231,11 +227,19 @@ export default function AnalysisPage() {
         </div>
       </div>
 
-      {fileContent && (
-        <div className="card">
-          <p className="text-sm text-muted">Data pendukung berhasil dimuat ({fileContent.length} karakter).</p>
-        </div>
-      )}
+      {/* ✅ Textarea bebas */}
+      <div className="card">
+        <label className="block text-sm font-medium text-heading mb-2">
+          Catatan / Data Pendukung (bebas)
+        </label>
+        <textarea
+          value={freeText}
+          onChange={(e) => setFreeText(e.target.value)}
+          placeholder="Tempelkan data saham syariah, analisis fundamental, atau catatan lainnya di sini..."
+          rows={5}
+          className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
+        />
+      </div>
 
       {latestAnalysis && <Infographic data={latestAnalysis.data} />}
 

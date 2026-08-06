@@ -59,6 +59,7 @@ export interface Analysis {
     ringkasanPortofolio: string;
     skorKesehatan: number;       // 0-100
     rekomendasiUmum: string;
+    rekomendasiDiversifikasi: string;
     alokasiAset: { saham: number; kas: number }; // persentase
     saranStrategi: string[];
     peringatan?: string;
@@ -77,6 +78,7 @@ export interface ExtendedAnalysisData {
   ringkasanPortofolio: string;
   skorKesehatan: number;
   rekomendasiUmum: string;
+  rekomendasiDiversifikasi: string;
   alokasiAset: { saham: number; kas: number };
   saranStrategi: string[];
   peringatan?: string;
