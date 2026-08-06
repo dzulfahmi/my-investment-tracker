@@ -10,10 +10,11 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 const navLinks = [
   { href: '/', label: 'Dashboard' },
   { href: '/transactions', label: 'Transaksi' },
-  { href: '/cash', label: 'Kas' },           // ← baru
+  { href: '/cash', label: 'Kas' },
   { href: '/dividends', label: 'Dividen' },
   { href: '/reports', label: 'Laporan' },
   { href: '/performance', label: 'Performa Syariah' },
+  { href: '/analysis', label: 'Analisis AI' },   // <-- baru
 ];
 
 export default function Navbar() {

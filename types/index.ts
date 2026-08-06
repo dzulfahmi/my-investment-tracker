@@ -51,3 +51,35 @@ export type TransactionFormData = {
   dividendAmount?: number;
   notes: string;
 };
+
+export interface Analysis {
+  id?: number;
+  createdAt: Date;
+  data: {
+    ringkasanPortofolio: string;
+    skorKesehatan: number;       // 0-100
+    rekomendasiUmum: string;
+    alokasiAset: { saham: number; kas: number }; // persentase
+    saranStrategi: string[];
+    peringatan?: string;
+  };
+}
+
+export interface StockRecommendation {
+  symbol: string;
+  action: 'BUY' | 'SELL' | 'HOLD';
+  confidence: number; // 0-100
+  targetPrice: number;
+  reason: string;
+}
+
+export interface ExtendedAnalysisData {
+  ringkasanPortofolio: string;
+  skorKesehatan: number;
+  rekomendasiUmum: string;
+  alokasiAset: { saham: number; kas: number };
+  saranStrategi: string[];
+  peringatan?: string;
+  rekomendasiSaham?: StockRecommendation[];
+  catatanSyariah?: string;
+}
