@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { db } from '@/lib/db';
 import Link from 'next/link';
 import StatCard from '@/components/StatCard';
+import { formatCurrency, formatNumber, formatPercent } from '@/utils/formatHelper';
 
 interface PortfolioItem {
   stockId: number;
@@ -183,17 +184,6 @@ export default function Dashboard() {
 
     load();
   }, []);
-
-  // Formatting helpers
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0,
-    }).format(val);
-
-  const formatPercent = (val: number) => val.toFixed(1) + '%';
-  const formatNumber = (val: number) => new Intl.NumberFormat('id-ID').format(val);
 
   return (
     <div className="space-y-8">
