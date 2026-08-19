@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { extractText, getDocumentProxy } from 'unpdf'; // ✅ library baru
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
-const MODEL = process.env.OPENROUTER_MODEL || 'google/gemma-2-9b-it:free';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'google/gemma-2-9b-it:free';
+const FALLBACK_MODEL = process.env.OPENROUTER_FALLBACK_MODEL || 'meta-llama/llama-3.2-3b-instruct:free';
 
 export const runtime = 'nodejs';
 
@@ -47,6 +48,7 @@ ${pdfText}
 
 Berdasarkan data di atas, berikan analisis komprehensif dalam format JSON valid (tanpa markdown code fences) dengan struktur berikut:
 {
+  "skorKesehatan": number (0-100),
   "ringkasan": "ringkasan singkat kondisi keuangan emiten (3-5 kalimat)",
   "profitabilitas": "analisis profitabilitas (margin laba, ROE, ROA, dll.)",
   "likuiditas": "analisis likuiditas (current ratio, quick ratio, kas, dll.)",
@@ -59,21 +61,26 @@ Berdasarkan data di atas, berikan analisis komprehensif dalam format JSON valid 
 
 Gunakan bahasa Indonesia yang baik dan mudah dipahami. Jangan gunakan markdown formatting.`;
 
-    const response = await fetch(OPENROUTER_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'http://localhost:3000',
-        'X-Title': 'My Investment Tracker',
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.2,
-        max_tokens: 1500,
-      }),
-    });
+    // Fungsi untuk fetch dengan model tertentu
+    async function callOpenRouter(model: string, prompt: string) {
+      const response = await fetch(OPENROUTER_URL, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'http://localhost:3000',
+          'X-Title': 'My Investment Tracker',
+        },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.2, max_tokens: 1500 }),
+      });
+      return response;
+    }
+
+    let response = await callOpenRouter(OPENROUTER_MODEL, prompt);
+    if (response.status === 429 && FALLBACK_MODEL) {
+      console.warn('Rate limit pada model utama, mencoba fallback...');
+      response = await callOpenRouter(FALLBACK_MODEL, prompt);
+    }
 
     if (!response.ok) {
       const errText = await response.text();
@@ -124,6 +131,7 @@ Gunakan bahasa Indonesia yang baik dan mudah dipahami. Jangan gunakan markdown f
     }
 
     if (
+      typeof analysis.skorKesehatan !== 'number' ||
       typeof analysis.ringkasan !== 'string' ||
       typeof analysis.profitabilitas !== 'string' ||
       typeof analysis.likuiditas !== 'string'

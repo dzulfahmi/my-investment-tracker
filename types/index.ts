@@ -87,6 +87,7 @@ export interface ExtendedAnalysisData {
 }
 
 export interface FinancialReportAnalysis {
+  skorKesehatan: number; // ✅ tambahkan
   ringkasan: string;
   profitabilitas: string;
   likuiditas: string;
@@ -95,4 +96,11 @@ export interface FinancialReportAnalysis {
   risiko: string;
   rekomendasi: string;
   poinPenting: string[];
+}
+
+export interface FinancialReportAnalysisRecord {
+  id?: number;
+  createdAt: Date;
+  fileName: string;
+  data: FinancialReportAnalysis;
 }
