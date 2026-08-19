@@ -60,7 +60,7 @@ export default function FinancialReportAnalysisPage() {
       setResult(data.analysis);
 
       // Simpan ke Dexie
-      const newId = await addFinancialAnalysis(file.name, data.analysis);
+      const newId = await addFinancialAnalysis(file.name, data.model || 'unknown', data.analysis);
       toast.success('Analisis selesai dan disimpan!');
 
       // Perbarui riwayat
@@ -69,6 +69,7 @@ export default function FinancialReportAnalysisPage() {
           id: newId,
           createdAt: new Date(),
           fileName: file.name,
+          model: data.model || 'unknown', // ✅ tambahkan
           data: data.analysis,
         },
         ...prev,
@@ -284,6 +285,9 @@ export default function FinancialReportAnalysisPage() {
               >
                 <div>
                   <p className="text-sm font-medium text-heading">{item.fileName}</p>
+                  <span className="text-xs text-muted">
+                    {item.model}
+                  </span>
                   <p className="text-xs text-muted">
                     {new Date(item.createdAt).toLocaleDateString('id-ID', {
                       day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',

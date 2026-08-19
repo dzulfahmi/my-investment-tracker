@@ -76,9 +76,11 @@ Gunakan bahasa Indonesia yang baik dan mudah dipahami. Jangan gunakan markdown f
       return response;
     }
 
+    let usedModel = OPENROUTER_MODEL;
     let response = await callOpenRouter(OPENROUTER_MODEL, prompt);
     if (response.status === 429 && FALLBACK_MODEL) {
       console.warn('Rate limit pada model utama, mencoba fallback...');
+      usedModel = FALLBACK_MODEL;
       response = await callOpenRouter(FALLBACK_MODEL, prompt);
     }
 
@@ -139,7 +141,7 @@ Gunakan bahasa Indonesia yang baik dan mudah dipahami. Jangan gunakan markdown f
       throw new Error('Format respons AI tidak sesuai');
     }
 
-    return NextResponse.json({ success: true, analysis });
+    return NextResponse.json({ success: true, analysis, model: usedModel });
   } catch (error: any) {
     console.error('Financial report analysis error:', error);
     return NextResponse.json(

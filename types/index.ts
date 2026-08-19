@@ -102,5 +102,6 @@ export interface FinancialReportAnalysisRecord {
   id?: number;
   createdAt: Date;
   fileName: string;
+  model: string;
   data: FinancialReportAnalysis;
 }

@@ -8,14 +8,18 @@ interface BackupData {
   transactions: any[];
   cashJournals: any[];
   dailyPrices: any[];
+  analyses: any[];
+  financialAnalyses: any[];
 }
 
 export async function exportAllData(): Promise<void> {
-  const [stocks, transactions, cashJournals, dailyPrices] = await Promise.all([
+  const [stocks, transactions, cashJournals, dailyPrices, analyses, financialAnalyses] = await Promise.all([
     db.stocks.toArray(),
     db.transactions.toArray(),
     db.cashJournals.toArray(),
     db.dailyPrices.toArray(),
+    db.analyses.toArray(),
+    db.financialAnalyses.toArray()
   ]);
 
   const data: BackupData = {
@@ -24,7 +28,9 @@ export async function exportAllData(): Promise<void> {
     stocks,
     transactions,
     cashJournals,
-    dailyPrices
+    dailyPrices,
+    analyses,
+    financialAnalyses
   };
 
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -53,6 +59,14 @@ export async function importAllData(file: File): Promise<void> {
     await db.stocks.bulkAdd(data.stocks);
     await db.transactions.bulkAdd(data.transactions);
     await db.cashJournals.bulkAdd(data.cashJournals);
+
+    await db.analyses.clear();
+    if (data.analyses) await db.analyses.bulkAdd(data.analyses);
+
+    await db.financialAnalyses.clear();
+    if (data.financialAnalyses) await db.financialAnalyses.bulkAdd(data.financialAnalyses);
+
+    await db.dailyPrices.clear();
     if (data.dailyPrices) await db.dailyPrices.bulkAdd(data.dailyPrices);
   });
 }

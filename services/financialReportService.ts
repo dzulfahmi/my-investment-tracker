@@ -8,11 +8,13 @@ export async function getFinancialAnalyses(): Promise<FinancialReportAnalysisRec
 
 export async function addFinancialAnalysis(
   fileName: string,
+  model: string,
   data: FinancialReportAnalysis
 ): Promise<number> {
   return db.financialAnalyses.add({
     createdAt: new Date(),
     fileName,
+    model,
     data,
   });
 }
