@@ -85,3 +85,14 @@ export interface ExtendedAnalysisData {
   rekomendasiSaham?: StockRecommendation[];
   catatanSyariah?: string;
 }
+
+export interface FinancialReportAnalysis {
+  ringkasan: string;
+  profitabilitas: string;
+  likuiditas: string;
+  solvabilitas: string;
+  pertumbuhan: string;
+  risiko: string;
+  rekomendasi: string;
+  poinPenting: string[];
+}

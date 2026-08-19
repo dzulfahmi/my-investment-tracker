@@ -14,7 +14,8 @@ const navLinks = [
   { href: '/dividends', label: 'Dividen' },
   { href: '/reports', label: 'Laporan' },
   { href: '/performance', label: 'Performa Syariah' },
-  { href: '/analysis', label: 'Analisis AI' },   // <-- baru
+  { href: '/analysis', label: 'Analisis AI' },
+  { href: '/financial-report-analysis', label: 'Analisis Laporan' }, // ← baru
 ];
 
 export default function Navbar() {
