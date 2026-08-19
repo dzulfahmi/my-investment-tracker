@@ -1,12 +1,11 @@
 // app/api/analyze-financial-report/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import pdfParse from 'pdf-parse';
+import { extractText, getDocumentProxy } from 'unpdf'; // ✅ library baru
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 const MODEL = process.env.OPENROUTER_MODEL || 'google/gemma-2-9b-it:free';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
-// Konfigurasi runtime Node.js (wajib untuk pdf-parse)
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
@@ -25,19 +24,19 @@ export async function POST(request: NextRequest) {
       throw new Error('Format file harus PDF');
     }
 
-    // Ekstrak teks dari PDF
+    // Ekstrak teks dengan unpdf
     const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const buffer = new Uint8Array(arrayBuffer);
+    const pdf = await getDocumentProxy(buffer);
+    const { text } = await extractText(pdf, { mergePages: true });
+    let pdfText = text;
 
-    const pdfData = await pdfParse(buffer);
-    let pdfText = pdfData.text;
-    
-    // Batasi panjang teks agar tidak melebihi token model
+    // Batasi panjang teks
     if (pdfText.length > 15000) {
       pdfText = pdfText.slice(0, 15000) + '\n...[teks dipotong karena terlalu panjang]';
     }
 
-    // Bangun prompt analisis laporan keuangan
+    // Bangun prompt
     const prompt = `
 Anda adalah analis keuangan profesional yang ahli dalam membaca laporan keuangan perusahaan.
 Berikut adalah teks hasil ekstraksi dari laporan keuangan (PDF) sebuah emiten:
@@ -85,7 +84,6 @@ Gunakan bahasa Indonesia yang baik dan mudah dipahami. Jangan gunakan markdown f
     const completion = await response.json();
     let content: string = completion.choices?.[0]?.message?.content || '';
 
-    // Bersihkan markdown
     content = content
       .replace(/^```json\s*/i, '')
       .replace(/```\s*$/i, '')
@@ -125,7 +123,6 @@ Gunakan bahasa Indonesia yang baik dan mudah dipahami. Jangan gunakan markdown f
       }
     }
 
-    // Validasi minimal
     if (
       typeof analysis.ringkasan !== 'string' ||
       typeof analysis.profitabilitas !== 'string' ||
