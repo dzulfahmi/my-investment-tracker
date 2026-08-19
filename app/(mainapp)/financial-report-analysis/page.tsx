@@ -86,6 +86,9 @@ export default function FinancialReportAnalysisPage() {
     const lines: string[] = [];
     lines.push('=== ANALISIS LAPORAN KEUANGAN ===');
     lines.push('');
+    lines.push('SKOR Kesehatan:');
+    lines.push(analysis.skorKesehatan.toString());
+    lines.push('');
     lines.push('RINGKASAN:');
     lines.push(analysis.ringkasan);
     lines.push('');
